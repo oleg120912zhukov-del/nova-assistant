@@ -6,11 +6,12 @@
 - [x] Архитектура ключей (Groq / Gemini / GigaChat)
 - [x] Архитектура скачиваемых ассетов
 - [x] Архитектура ModelRouter
-- [ ] Реализация KeyStoreManager + CloudKeyRepository
-- [ ] UI экрана «Облачные ключи»
+- [x] Реализация KeyStoreManager + CloudKeyRepository
+- [x] KeyValidator (Groq / Gemini / GigaChat)
+- [x] ModelRouter (HYBRID / LOCAL / CLOUD)
+- [x] UI экрана «Облачные ключи»
 - [ ] AssetManager + DownloadManager
 - [ ] UI списка ассетов
-- [ ] DefaultModelRouter
 
 ## Этап 2 — Сценарии и рутины
 
