@@ -91,7 +91,12 @@ class MainActivity : ComponentActivity() {
                         }
                         "live" -> {
                             val vm = remember {
-                                LiveViewModel(app.liveSession, app.dialogueEngine)
+                                LiveViewModel(
+                                    app.liveSession,
+                                    app.dialogueEngine,
+                                    app.asrEngine,
+                                    app.ttsEngine
+                                )
                             }
                             LiveScreen(viewModel = vm, onBack = { screen = "home" })
                         }
@@ -134,7 +139,7 @@ private fun HomeScreen(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Каркас готов · LLM подключён",
+            text = "LLM + голос (ASR/TTS)",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
