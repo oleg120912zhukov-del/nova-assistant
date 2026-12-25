@@ -1,14 +1,15 @@
 package app.nova.core.agent
 
-/**
- * Намерение агента «Сделай сам».
- */
 sealed class AgentIntent {
     data class OpenYouTube(val query: String) : AgentIntent()
     data class OpenMaps(val query: String) : AgentIntent()
     data class OpenSettings(val section: SettingsSection? = null) : AgentIntent()
     data class OpenApp(val appName: String, val packageName: String? = null) : AgentIntent()
     data class SearchWeb(val query: String) : AgentIntent()
+    /** Требует AccessibilityService */
+    data class ClickText(val text: String) : AgentIntent()
+    data object GlobalBack : AgentIntent()
+    data object GlobalHome : AgentIntent()
     data class Unknown(val raw: String) : AgentIntent()
 }
 
@@ -27,5 +28,6 @@ data class AgentResult(
     val success: Boolean,
     val intent: AgentIntent,
     val message: String,
-    val blockedBySafety: Boolean = false
+    val blockedBySafety: Boolean = false,
+    val needsAccessibility: Boolean = false
 )
