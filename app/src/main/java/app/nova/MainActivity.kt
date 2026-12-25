@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,6 +22,8 @@ import app.nova.ui.keys.CloudKeysViewModel
 import app.nova.ui.scenarios.ScenariosScreen
 import app.nova.ui.scenarios.ScenariosViewModel
 import app.nova.ui.theme.NovaTheme
+import app.nova.ui.voiceid.VoiceIdScreen
+import app.nova.ui.voiceid.VoiceIdViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,7 +44,8 @@ class MainActivity : ComponentActivity() {
                         "home" -> HomeScreen(
                             onOpenKeys = { screen = "keys" },
                             onOpenAssets = { screen = "assets" },
-                            onOpenScenarios = { screen = "scenarios" }
+                            onOpenScenarios = { screen = "scenarios" },
+                            onOpenVoiceId = { screen = "voiceid" }
                         )
                         "keys" -> {
                             val vm = remember { CloudKeysViewModel(app.keyRepository) }
@@ -57,6 +61,12 @@ class MainActivity : ComponentActivity() {
                             }
                             ScenariosScreen(viewModel = vm, onBack = { screen = "home" })
                         }
+                        "voiceid" -> {
+                            val vm = remember {
+                                VoiceIdViewModel(app.voiceIdEngine, app.voiceIdSettingsStore)
+                            }
+                            VoiceIdScreen(viewModel = vm, onBack = { screen = "home" })
+                        }
                     }
                 }
             }
@@ -68,7 +78,8 @@ class MainActivity : ComponentActivity() {
 private fun HomeScreen(
     onOpenKeys: () -> Unit,
     onOpenAssets: () -> Unit,
-    onOpenScenarios: () -> Unit
+    onOpenScenarios: () -> Unit,
+    onOpenVoiceId: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -83,7 +94,7 @@ private fun HomeScreen(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Этапы 1–2",
+            text = "Этапы 1–3",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, bottom = 32.dp)
@@ -114,6 +125,15 @@ private fun HomeScreen(
             Icon(Icons.Default.PlayArrow, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Сценарии и рутины")
+        }
+
+        Button(
+            onClick = onOpenVoiceId,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+        ) {
+            Icon(Icons.Default.Mic, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Голос и слух (Voice ID)")
         }
     }
 }
