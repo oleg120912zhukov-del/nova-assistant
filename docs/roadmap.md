@@ -1,41 +1,36 @@
 # Roadmap Nova
 
 ## Этап 1 — Ключи + скачиваемые ассеты + роутер
-
-- [x] Репозиторий создан
-- [x] Архитектура + реализация ключей, ассетов, роутера, UI
-
-**Этап 1 завершён.**
+**Завершён** — Groq / Gemini / GigaChat, AssetManager, ModelRouter, UI
 
 ## Этап 2 — Сценарии и рутины
+**Завершён** — BuiltInScenarios, Engine, UI
 
-- [x] BuiltInScenarios, Repository, Engine, UI
-
-**Этап 2 завершён.**
-
-## Этап 3 — Voice ID + калибровка голоса
-
-- [x] VoiceIdEngine, Settings, калибровка, UI «Голос и слух»
-
-**Этап 3 завершён.**
+## Этап 3 — Voice ID + калибровка
+**Завершён** — VoiceIdEngine, Settings, UI «Голос и слух»
 
 ## Этап 4 — «Сделай сам» (agentic)
+**Завершён** — AgentEngine, SafetyGuard, YouTube/Maps/Settings/Apps
 
-- [x] Архитектура агента
-- [x] AgentIntent + AgentParser
-- [x] SafetyGuard (пароли, карты, платежи — запрещены)
-- [x] AgentEngine (YouTube, Maps, Settings, OpenApp, WebSearch)
-- [x] UI экрана «Сделай сам»
-
-**Этап 4 завершён.**
-
-## Этап 5 — Live-режим и остальное
-
-- Разговор без слова-активатора
-- Характер и ответы
-- Память и локальное обучение
-- Оформление (темы, орб)
+## Этап 5 — Live, характер, память, оформление
+**Завершён**
+- [x] LiveSession + LiveState + UI
+- [x] CharacterSettings (имя, личность, стиль, порог) + UI
+- [x] MemoryRepository (локальные факты) + UI
+- [x] Тёмная тема Nova (Deep Ink + Aurora)
 
 ---
+
+## Базовый каркас готов
+
+Репозиторий: https://github.com/oleg120912zhukov-del/nova-assistant
+
+### Что дальше (углубление)
+1. Реальные URL моделей и голосов + скачивание
+2. Подключение LLM (Groq/Gemini/GigaChat) к Live и диалогу
+3. TTS / ASR пайплайн
+4. AccessibilityService для глубокого «Сделай сам»
+5. Foreground-сервис и wake-word
+6. Полировка UI и орб
 
 Все изменения вносятся Grok напрямую в этот репозиторий.
