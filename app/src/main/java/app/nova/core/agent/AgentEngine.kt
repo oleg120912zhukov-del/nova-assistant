@@ -8,17 +8,11 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Агентный движок «Сделай сам».
- * Выполняет только безопасные Intent-действия.
- * AccessibilityService (клики внутри приложений) — в следующих итерациях.
- */
 class AgentEngine(
     private val context: Context
 ) {
 
     suspend fun handle(phrase: String): AgentResult = withContext(Dispatchers.Main) {
-        // 1. Безопасность по сырой фразе
         SafetyGuard.checkPhrase(phrase)?.let { reason ->
             return@withContext AgentResult(
                 success = false,
@@ -28,10 +22,8 @@ class AgentEngine(
             )
         }
 
-        // 2. Парсинг
         val intent = AgentParser.parse(phrase)
 
-        // 3. Безопасность по intent
         SafetyGuard.checkIntent(intent)?.let { reason ->
             return@withContext AgentResult(
                 success = false,
@@ -41,7 +33,6 @@ class AgentEngine(
             )
         }
 
-        // 4. Выполнение
         execute(intent)
     }
 
@@ -53,10 +44,13 @@ class AgentEngine(
                 is AgentIntent.OpenSettings -> openSettings(intent.section)
                 is AgentIntent.OpenApp -> openApp(intent.appName, intent.packageName)
                 is AgentIntent.SearchWeb -> searchWeb(intent.query)
+                is AgentIntent.ClickText -> clickText(intent.text)
+                is AgentIntent.GlobalBack -> globalBack()
+                is AgentIntent.GlobalHome -> globalHome()
                 is AgentIntent.Unknown -> AgentResult(
                     success = false,
                     intent = intent,
-                    message = "Не поняла, что именно сделать. Попробуйте: «сделай сам найди на ютубе …» или «открой настройки wi-fi»"
+                    message = "Не поняла команду. Примеры: «найди на ютубе …», «открой настройки wi-fi», «нажми Далее»"
                 )
             }
         } catch (e: Exception) {
@@ -69,79 +63,98 @@ class AgentEngine(
         }
     }
 
+    private fun clickText(text: String): AgentResult {
+        if (!AccessibilityBridge.isEnabled()) {
+            return AgentResult(
+                success = false,
+                intent = AgentIntent.ClickText(text),
+                message = "Нужны спец. возможности. Включите сервис Nova в настройках доступности.",
+                needsAccessibility = true
+            )
+        }
+        val ok = AccessibilityBridge.clickText(text)
+        return AgentResult(
+            success = ok,
+            intent = AgentIntent.ClickText(text),
+            message = if (ok) "Нажала: $text" else "Не нашла на экране: «$text»"
+        )
+    }
+
+    private fun globalBack(): AgentResult {
+        if (!AccessibilityBridge.isEnabled()) {
+            return AgentResult(
+                success = false,
+                intent = AgentIntent.GlobalBack,
+                message = "Нужны спец. возможности для кнопки «Назад».",
+                needsAccessibility = true
+            )
+        }
+        val ok = AccessibilityBridge.back()
+        return AgentResult(ok, AgentIntent.GlobalBack, if (ok) "Назад" else "Не удалось")
+    }
+
+    private fun globalHome(): AgentResult {
+        if (!AccessibilityBridge.isEnabled()) {
+            return AgentResult(
+                success = false,
+                intent = AgentIntent.GlobalHome,
+                message = "Нужны спец. возможности для «Домой».",
+                needsAccessibility = true
+            )
+        }
+        val ok = AccessibilityBridge.home()
+        return AgentResult(ok, AgentIntent.GlobalHome, if (ok) "На главный экран" else "Не удалось")
+    }
+
     private fun openYouTube(query: String): AgentResult {
         val uri = Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(query)}")
         val intent = Intent(Intent.ACTION_VIEW, uri).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            // Предпочитаем приложение YouTube, если установлено
             setPackage("com.google.android.youtube")
         }
-
         if (intent.resolveActivity(context.packageManager) == null) {
-            // Fallback на браузер
             intent.setPackage(null)
         }
-
         context.startActivity(intent)
-        return AgentResult(
-            success = true,
-            intent = AgentIntent.OpenYouTube(query),
-            message = "Ищу на YouTube: $query"
-        )
+        return AgentResult(true, AgentIntent.OpenYouTube(query), "Ищу на YouTube: $query")
     }
 
     private fun openMaps(query: String): AgentResult {
         val uri = Uri.parse("geo:0,0?q=${Uri.encode(query)}")
-        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-        return AgentResult(
-            success = true,
-            intent = AgentIntent.OpenMaps(query),
-            message = "Открываю карту: $query"
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+        return AgentResult(true, AgentIntent.OpenMaps(query), "Открываю карту: $query")
     }
 
     private fun openSettings(section: SettingsSection?): AgentResult {
         val action = section?.action ?: SettingsSection.GENERAL.action
-        val intent = Intent(action).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-        val label = section?.label ?: "Настройки"
+        context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         return AgentResult(
-            success = true,
-            intent = AgentIntent.OpenSettings(section),
-            message = "Открываю $label"
+            true,
+            AgentIntent.OpenSettings(section),
+            "Открываю ${section?.label ?: "Настройки"}"
         )
     }
 
     private fun openApp(appName: String, packageName: String?): AgentResult {
         val pm = context.packageManager
-
-        // Если указан package — пробуем сразу
         if (!packageName.isNullOrBlank()) {
-            val launch = pm.getLaunchIntentForPackage(packageName)
-            if (launch != null) {
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(launch)
+            pm.getLaunchIntentForPackage(packageName)?.let {
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(it)
                 return AgentResult(true, AgentIntent.OpenApp(appName, packageName), "Открываю $appName")
             }
         }
-
-        // Поиск по названию
         val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
         val match = apps.firstOrNull { appInfo ->
             val label = pm.getApplicationLabel(appInfo).toString().lowercase()
-            label.contains(appName.lowercase()) || appName.lowercase().contains(label)
+            label.contains(appName.lowercase())
         }
-
         if (match != null) {
-            val launch = pm.getLaunchIntentForPackage(match.packageName)
-            if (launch != null) {
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(launch)
+            pm.getLaunchIntentForPackage(match.packageName)?.let {
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(it)
                 return AgentResult(
                     true,
                     AgentIntent.OpenApp(appName, match.packageName),
@@ -149,25 +162,15 @@ class AgentEngine(
                 )
             }
         }
-
-        return AgentResult(
-            success = false,
-            intent = AgentIntent.OpenApp(appName, packageName),
-            message = "Не нашла приложение «$appName»"
-        )
+        return AgentResult(false, AgentIntent.OpenApp(appName, packageName), "Не нашла «$appName»")
     }
 
     private fun searchWeb(query: String): AgentResult {
         val uri = Uri.parse("https://www.google.com/search?q=${Uri.encode(query)}")
-        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-        return AgentResult(
-            success = true,
-            intent = AgentIntent.SearchWeb(query),
-            message = "Ищу в интернете: $query"
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+        return AgentResult(true, AgentIntent.SearchWeb(query), "Ищу в интернете: $query")
     }
 
     companion object {
