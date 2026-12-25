@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 
 data class AssetsUiState(
     val assets: List<AssetUiModel> = emptyList(),
-    val selectedType: AssetType? = null, // null = все
+    val selectedType: AssetType? = null,
     val isLoading: Boolean = false,
     val message: String? = null
 )
@@ -53,6 +53,11 @@ class AssetsViewModel(
             _uiState.update { it.copy(message = null) }
             assetManager.download(assetId)
         }
+    }
+
+    fun cancel(assetId: String) {
+        assetManager.cancel(assetId)
+        _uiState.update { it.copy(message = "Отмена…") }
     }
 
     fun delete(assetId: String) {
