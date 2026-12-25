@@ -1,45 +1,32 @@
 # Nova
 
-**Nova** — голосовой AI-ассистент для Android.
+Голосовой AI-ассистент для Android (Kotlin + Compose).
 
-Гибридный режим (локальные модели + облако), скачиваемые голоса и модели, сценарии, рутины, Voice ID.
+**Groq → Gemini → GigaChat**, локальные ассеты, сценарии, Voice ID, «Сделай сам», Live, wake-word.
+
+## Скачать APK (GitHub Actions)
+
+1. Открой **Actions**: https://github.com/oleg120912zhukov-del/nova-assistant/actions  
+2. Workflow **Build APK** → последний успешный run (зелёная галочка)  
+3. Внизу **Artifacts** → `nova-debug-apk` → скачать zip  
+4. Внутри zip: `app-debug.apk` (package `app.nova.debug`)
+
+Если run красный — открой лог шага **Build debug APK** и пришли текст ошибки.
+
+Ручной запуск: Actions → Build APK → **Run workflow**.
+
+## Сборка локально
+
+```bash
+./gradlew assembleDebug
+# APK: app/build/outputs/apk/debug/app-debug.apk
+```
+
+Нужны JDK 17 + Android SDK (API 35).
 
 ## Статус
 
-**Этап 1** — Архитектура скачиваемых ассетов + система ключей (Groq / Gemini / GigaChat)
+Каркас этапов 1–5 + LLM + ASR/TTS + wake-word FGS.  
+CI: `.github/workflows/build-apk.yml`
 
-## Ключевые принципы
-
-- Название везде: **Nova**
-- Слово-активатор по умолчанию: «Нова»
-- Облачные провайдеры только: **Groq** (основной), **Gemini** (запасной), **GigaChat** (бесплатный, без VPN)
-- Все ключи хранятся только на устройстве в зашифрованном виде
-- Локальные модели, голоса, ASR и Voice ID скачиваются внутри приложения
-
-## Структура репозитория
-
-```
-nova-assistant/
-├── docs/
-│   ├── architecture/
-│   │   ├── 01-keys-and-routing.md
-│   │   ├── 02-downloadable-assets.md
-│   │   └── 03-model-router.md
-│   └── roadmap.md
-├── app/                          # Android приложение (Kotlin)
-│   └── src/main/...
-└── README.md
-```
-
-## Этапы
-
-1. **Система ключей + роутер** (сейчас)
-2. Менеджер скачиваемых ассетов
-3. Сценарии и рутины
-4. Voice ID + калибровка
-5. «Сделай сам» (agentic)
-6. Live-режим и остальное
-
----
-
-Репозиторий создан и ведётся Grok. Пользователь работает только через запросы.
+Репозиторий ведётся через Grok.
