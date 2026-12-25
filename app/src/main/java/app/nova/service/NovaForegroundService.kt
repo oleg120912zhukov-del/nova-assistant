@@ -13,8 +13,6 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import app.nova.MainActivity
-import app.nova.NovaApp
-import app.nova.R
 import app.nova.core.wake.WakeWordEngine
 
 /**
@@ -63,7 +61,6 @@ class NovaForegroundService : Service() {
         wakeEngine = WakeWordEngine(applicationContext).also { engine ->
             engine.onWake = {
                 Log.i(TAG, "Wake! Opening app")
-                // Открываем приложение / Live
                 val launch = Intent(this, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     putExtra(EXTRA_FROM_WAKE, true)
