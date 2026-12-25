@@ -44,7 +44,6 @@ fun AssetsScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Фильтры по типу
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -56,7 +55,7 @@ fun AssetsScreen(
                         label = { Text("Все") }
                     )
                 }
-                items(AssetType.entries) { type ->
+                items(AssetType.entries.toList()) { type ->
                     FilterChip(
                         selected = uiState.selectedType == type,
                         onClick = { viewModel.filterByType(type) },
@@ -117,10 +116,7 @@ private fun AssetCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = m.name,
-                            style = MaterialTheme.typography.titleMedium
-                        )
+                        Text(text = m.name, style = MaterialTheme.typography.titleMedium)
                         if (m.recommended) {
                             Spacer(Modifier.width(6.dp))
                             Icon(
@@ -152,12 +148,12 @@ private fun AssetCard(
                 }
             }
 
-            // Прогресс или статус
             when (asset.state) {
                 AssetState.DOWNLOADING -> {
                     Column {
+                        @Suppress("DEPRECATION")
                         LinearProgressIndicator(
-                            progress = { asset.progress / 100f },
+                            progress = asset.progress / 100f,
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
@@ -184,29 +180,22 @@ private fun AssetCard(
                 else -> {}
             }
 
-            // Кнопки
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 when (asset.state) {
                     AssetState.NOT_DOWNLOADED, AssetState.ERROR, AssetState.UPDATE_AVAILABLE -> {
-                        Button(
-                            onClick = onDownload,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Button(onClick = onDownload, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.Download, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Скачать")
                         }
                     }
                     AssetState.READY -> {
                         if (!asset.isActive) {
-                            Button(
-                                onClick = onSetActive,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Button(onClick = onSetActive, modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Default.Check, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Выбрать")
                             }
@@ -216,7 +205,6 @@ private fun AssetCard(
                         }
                     }
                     AssetState.DOWNLOADING -> {
-                        // Во время скачивания кнопки неактивны
                         TextButton(onClick = {}, enabled = false) {
                             Text("Скачивается…")
                         }
