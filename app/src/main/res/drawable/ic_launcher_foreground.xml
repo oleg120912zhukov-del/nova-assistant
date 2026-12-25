@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Soft orb -->
+    <path
+        android:fillColor="#7AD7FF"
+        android:pathData="M54,30c-13.2,0 -24,10.8 -24,24s10.8,24 24,24 24,-10.8 24,-24 -10.8,-24 -24,-24z" />
+    <!-- Eye slits -->
+    <path
+        android:fillColor="#1B2430"
+        android:pathData="M42,50h8v3h-8zM58,50h8v3h-8z" />
+</vector>
