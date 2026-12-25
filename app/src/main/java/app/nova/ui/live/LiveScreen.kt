@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import app.nova.core.agent.AgentEngine
 import app.nova.core.live.LiveMessage
 import app.nova.core.live.LiveSession
 import app.nova.core.live.LiveState
@@ -25,6 +26,7 @@ import app.nova.core.llm.DialogueEngine
 import app.nova.core.voice.AsrEngine
 import app.nova.core.voice.TtsEngine
 import app.nova.core.voice.VoicePipeline
+import app.nova.ui.components.NovaOrb
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,7 +36,8 @@ class LiveViewModel(
     private val session: LiveSession,
     dialogue: DialogueEngine,
     asr: AsrEngine,
-    tts: TtsEngine
+    tts: TtsEngine,
+    agent: AgentEngine
 ) : ViewModel() {
 
     private val pipeline = VoicePipeline(
@@ -42,7 +45,8 @@ class LiveViewModel(
         dialogue = dialogue,
         asr = asr,
         tts = tts,
-        scope = viewModelScope
+        scope = viewModelScope,
+        agent = agent
     )
 
     val state = session.state.stateIn(
@@ -78,21 +82,15 @@ fun LiveScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) viewModel.start() else {
-            /* пользователь отказал — можно показать snackbar позже */
-        }
+        if (granted) viewModel.start()
     }
 
     fun requestStart() {
         val granted = ContextCompat.checkSelfPermission(
             context, Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
-
-        if (granted) {
-            viewModel.start()
-        } else {
-            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
+        if (granted) viewModel.start()
+        else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
     Scaffold(
@@ -128,33 +126,20 @@ fun LiveScreen(
 
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Голос + текст. Нужен ключ и разрешение микрофона.",
+                text = "Голос + текст + «сделай сам». Нужен ключ и микрофон.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(16.dp))
-
-            Surface(
-                modifier = Modifier.size(120.dp),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.primary.copy(
-                    alpha = if (isActive) 0.35f else 0.12f
-                )
-            ) {}
-
+            NovaOrb(active = isActive, size = 128.dp)
             Spacer(Modifier.height(24.dp))
 
             Button(
-                onClick = {
-                    if (isActive) viewModel.stop() else requestStart()
-                },
+                onClick = { if (isActive) viewModel.stop() else requestStart() },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    if (isActive) Icons.Default.Stop else Icons.Default.Mic,
-                    contentDescription = null
-                )
+                Icon(if (isActive) Icons.Default.Stop else Icons.Default.Mic, null)
                 Spacer(Modifier.width(8.dp))
                 Text(if (isActive) "Остановить" else "Начать разговор")
             }
@@ -179,10 +164,9 @@ fun LiveScreen(
                             viewModel.sendText(input)
                             input = ""
                         },
-                        enabled = input.isNotBlank() && (state == LiveState.LISTENING || state == LiveState.ERROR)
-                    ) {
-                        Text("→")
-                    }
+                        enabled = input.isNotBlank() &&
+                                (state == LiveState.LISTENING || state == LiveState.ERROR)
+                    ) { Text("→") }
                 }
             }
 
@@ -192,9 +176,7 @@ fun LiveScreen(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(messages) { msg ->
-                    MessageBubble(msg)
-                }
+                items(messages) { msg -> MessageBubble(msg) }
             }
         }
     }
@@ -209,10 +191,7 @@ private fun MessageBubble(msg: LiveMessage) {
         MaterialTheme.colorScheme.surfaceVariant
 
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = align) {
-        Surface(
-            color = color,
-            shape = MaterialTheme.shapes.medium
-        ) {
+        Surface(color = color, shape = MaterialTheme.shapes.medium) {
             Text(
                 text = msg.text,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
