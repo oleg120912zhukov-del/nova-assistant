@@ -10,7 +10,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.nova.core.agent.AccessibilityBridge
 import app.nova.core.agent.AgentResult
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -21,13 +23,16 @@ fun AgentScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var phrase by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    var a11yOn by remember { mutableStateOf(AccessibilityBridge.isEnabled()) }
 
     val examples = listOf(
         "сделай сам найди на ютубе котики",
         "открой настройки wi-fi",
         "найди на карте Красная площадь",
         "открой приложение телеграм",
-        "погугли курс доллара"
+        "нажми Далее",
+        "назад"
     )
 
     Scaffold(
@@ -50,10 +55,35 @@ fun AgentScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Команда «сделай сам» выполняет действия в приложениях. Пароли и карты Nova никогда не вводит.",
+                text = "Intent-действия всегда. Клики внутри приложений — только со спец. возможностями.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = if (a11yOn)
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                    else
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                )
+            ) {
+                Column(Modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (a11yOn) "Спец. возможности: включены"
+                        else "Спец. возможности: выключены",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            a11yOn = AccessibilityBridge.isEnabled()
+                        }) { Text("Обновить") }
+                        Button(onClick = {
+                            AccessibilityBridge.openAccessibilitySettings(context)
+                        }) { Text("Открыть настройки") }
+                    }
+                }
+            }
 
             OutlinedTextField(
                 value = phrase,
@@ -70,7 +100,7 @@ fun AgentScreen(
                         enabled = phrase.isNotBlank() && !uiState.isRunning
                     ) {
                         if (uiState.isRunning) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(Modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                         } else {
                             Icon(Icons.Default.Send, contentDescription = "Выполнить")
                         }
@@ -86,9 +116,7 @@ fun AgentScreen(
                 )
             }
 
-            uiState.lastResult?.let { result ->
-                ResultCard(result)
-            }
+            uiState.lastResult?.let { ResultCard(it) }
 
             if (uiState.history.isNotEmpty()) {
                 Text("История", style = MaterialTheme.typography.titleSmall)
@@ -96,9 +124,7 @@ fun AgentScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    items(uiState.history) { item ->
-                        ResultCard(item, compact = true)
-                    }
+                    items(uiState.history) { ResultCard(it, compact = true) }
                 }
             }
         }
@@ -109,6 +135,7 @@ fun AgentScreen(
 private fun ResultCard(result: AgentResult, compact: Boolean = false) {
     val containerColor = when {
         result.blockedBySafety -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+        result.needsAccessibility -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
         result.success -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
         else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
     }
@@ -123,11 +150,10 @@ private fun ResultCard(result: AgentResult, compact: Boolean = false) {
                 style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
             )
             if (result.blockedBySafety) {
-                Text(
-                    text = "Заблокировано защитой",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error
-                )
+                Text("Заблокировано защитой", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+            }
+            if (result.needsAccessibility) {
+                Text("Нужны спец. возможности", style = MaterialTheme.typography.labelSmall)
             }
         }
     }
