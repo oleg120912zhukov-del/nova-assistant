@@ -10,29 +10,28 @@
 - [x] KeyValidator (Groq / Gemini / GigaChat)
 - [x] ModelRouter (HYBRID / LOCAL / CLOUD)
 - [x] UI экрана «Облачные ключи»
-- [x] AssetManager (скачивание, прогресс, checksum, activate, delete)
-- [x] AssetStateStore + AssetCatalog
-- [x] UI списка ассетов
+- [x] AssetManager + AssetCatalog + UI
 
 **Этап 1 завершён.**
 
 ## Этап 2 — Сценарии и рутины
 
-- [x] Архитектура сценариев и рутин
-- [x] Модели данных (Scenario, ScenarioStep, Routine, triggers)
-- [x] BuiltInScenarios (учёба, дорога, сон, кино, работа, ухожу, проснулся)
-- [x] ScenarioRepository (пользовательские + «Назови это сессия»)
-- [x] ScenarioEngine (матчинг фразы + выполнение шагов + стоп)
-- [x] UI экрана «Сценарии» (список, запуск, тест фразы)
+- [x] Архитектура + модели данных
+- [x] BuiltInScenarios
+- [x] ScenarioRepository + ScenarioEngine
+- [x] UI экрана «Сценарии»
 
 **Этап 2 завершён.**
 
 ## Этап 3 — Voice ID + калибровка голоса
 
-- Скачивание модели Voice ID
-- Запись образца («Нова» + фразы)
-- Режим «Только мой голос»
-- Чувствительность
+- [x] Архитектура Voice ID
+- [x] VoiceProfile + VoiceIdSettings + Sensitivity
+- [x] VoiceIdSettingsStore
+- [x] VoiceIdEngine (калибровка + проверка, модель-заглушка)
+- [x] UI экрана «Голос и слух»
+
+**Этап 3 завершён.**
 
 ## Этап 4 — «Сделай сам» (agentic)
 
