@@ -1,9 +1,5 @@
 package app.nova.core.agent
 
-/**
- * Парсер фраз вида «сделай сам …» / «сделай …».
- * Позже можно заменить/дополнить LLM.
- */
 object AgentParser {
 
     private val prefixRegex = Regex(
@@ -19,7 +15,19 @@ object AgentParser {
 
         val lower = cleaned.lowercase()
 
-        // YouTube
+        if (lower == "назад" || lower.contains("нажми назад") || lower == "back") {
+            return AgentIntent.GlobalBack
+        }
+        if (lower == "домой" || lower == "на главный" || lower == "home") {
+            return AgentIntent.GlobalHome
+        }
+
+        // «нажми …» / «тапни …» — Accessibility
+        val clickMatch = Regex("(?i)^(нажми|тапни|кликни)\\s+(.+)$").find(cleaned)
+        if (clickMatch != null) {
+            return AgentIntent.ClickText(clickMatch.groupValues[2].trim())
+        }
+
         if (lower.contains("youtube") || lower.contains("ютуб") || lower.contains("видео")) {
             val query = cleaned
                 .replace(Regex("(?i)(на\\s+)?(youtube|ютуб(е)?)"), "")
@@ -29,7 +37,6 @@ object AgentParser {
             return AgentIntent.OpenYouTube(query)
         }
 
-        // Maps / навигация
         if (lower.contains("карт") || lower.contains("навигатор") ||
             lower.contains("маршрут") || lower.contains("где ") ||
             lower.contains("как добраться") || lower.contains("maps")
@@ -42,7 +49,6 @@ object AgentParser {
             return AgentIntent.OpenMaps(query)
         }
 
-        // Настройки
         if (lower.contains("настройк") || lower.contains("settings")) {
             val section = when {
                 lower.contains("wi-fi") || lower.contains("вай-фай") || lower.contains("wifi") ->
@@ -64,7 +70,6 @@ object AgentParser {
             return AgentIntent.OpenSettings(section)
         }
 
-        // Поиск в интернете
         if (lower.startsWith("в гугле") || lower.startsWith("в google") ||
             lower.contains("погугли") || lower.contains("найди в интернете") ||
             lower.contains("search")
@@ -77,29 +82,28 @@ object AgentParser {
             return AgentIntent.SearchWeb(query)
         }
 
-        // Открыть приложение по имени
-        if (lower.startsWith("приложение") || lower.contains("открой ")) {
+        if (lower.startsWith("приложение") || lower.startsWith("открой ")) {
             val appName = cleaned
-                .replace(Regex("(?i)(открой\\s+)?(приложение\\s+)?"), "")
+                .replace(Regex("(?i)^(открой\\s+)?(приложение\\s+)?"), "")
                 .trim()
             if (appName.isNotBlank()) {
                 return AgentIntent.OpenApp(appName)
             }
         }
 
-        // Если ничего не подошло — неизвестный intent
         return AgentIntent.Unknown(cleaned)
     }
 
-    /**
-     * Проверяет, является ли фраза командой «сделай сам».
-     */
     fun isAgentCommand(phrase: String): Boolean {
         val lower = phrase.lowercase().trim()
         return lower.startsWith("сделай сам") ||
                 lower.startsWith("сделай ") ||
                 lower.startsWith("открой ") ||
                 lower.startsWith("найди ") ||
-                lower.startsWith("покажи ")
+                lower.startsWith("покажи ") ||
+                lower.startsWith("нажми ") ||
+                lower.startsWith("тапни ") ||
+                lower == "назад" ||
+                lower == "домой"
     }
 }
