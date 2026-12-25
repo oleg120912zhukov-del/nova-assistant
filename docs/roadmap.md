@@ -3,41 +3,31 @@
 ## Этап 1 — Ключи + скачиваемые ассеты + роутер
 
 - [x] Репозиторий создан
-- [x] Архитектура ключей (Groq / Gemini / GigaChat)
-- [x] Архитектура скачиваемых ассетов
-- [x] Архитектура ModelRouter
-- [x] Реализация KeyStoreManager + CloudKeyRepository
-- [x] KeyValidator (Groq / Gemini / GigaChat)
-- [x] ModelRouter (HYBRID / LOCAL / CLOUD)
-- [x] UI экрана «Облачные ключи»
-- [x] AssetManager + AssetCatalog + UI
+- [x] Архитектура + реализация ключей, ассетов, роутера, UI
 
 **Этап 1 завершён.**
 
 ## Этап 2 — Сценарии и рутины
 
-- [x] Архитектура + модели данных
-- [x] BuiltInScenarios
-- [x] ScenarioRepository + ScenarioEngine
-- [x] UI экрана «Сценарии»
+- [x] BuiltInScenarios, Repository, Engine, UI
 
 **Этап 2 завершён.**
 
 ## Этап 3 — Voice ID + калибровка голоса
 
-- [x] Архитектура Voice ID
-- [x] VoiceProfile + VoiceIdSettings + Sensitivity
-- [x] VoiceIdSettingsStore
-- [x] VoiceIdEngine (калибровка + проверка, модель-заглушка)
-- [x] UI экрана «Голос и слух»
+- [x] VoiceIdEngine, Settings, калибровка, UI «Голос и слух»
 
 **Этап 3 завершён.**
 
 ## Этап 4 — «Сделай сам» (agentic)
 
-- Команда со слов «сделай сам»
-- Выполнение действий в приложениях
-- Безопасность (пароли и карты не вводятся)
+- [x] Архитектура агента
+- [x] AgentIntent + AgentParser
+- [x] SafetyGuard (пароли, карты, платежи — запрещены)
+- [x] AgentEngine (YouTube, Maps, Settings, OpenApp, WebSearch)
+- [x] UI экрана «Сделай сам»
+
+**Этап 4 завершён.**
 
 ## Этап 5 — Live-режим и остальное
 
