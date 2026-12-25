@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import app.nova.core.live.LiveMessage
 import app.nova.core.live.LiveSession
 import app.nova.core.live.LiveState
+import app.nova.core.llm.DialogueEngine
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,7 +23,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class LiveViewModel(
-    private val session: LiveSession
+    private val session: LiveSession,
+    private val dialogue: DialogueEngine
 ) : ViewModel() {
     val state = session.state.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5000), LiveState.IDLE
@@ -39,13 +41,18 @@ class LiveViewModel(
         viewModelScope.launch {
             session.addUserMessage(text)
             session.setThinking()
-            // Заглушка ответа — позже LLM
-            kotlinx.coroutines.delay(600)
-            session.addAssistantMessage("Приняла. (Live-режим, ответ от LLM появится после подключения моделей)")
-            session.setSpeaking()
-            kotlinx.coroutines.delay(400)
+            try {
+                val answer = dialogue.reply(text)
+                session.addAssistantMessage(answer)
+                session.setSpeaking()
+                kotlinx.coroutines.delay(300)
+            } catch (e: Exception) {
+                session.addAssistantMessage("Ошибка: ${e.message ?: "не удалось получить ответ"}")
+                session.setError()
+                kotlinx.coroutines.delay(800)
+            }
             if (session.state.value != LiveState.IDLE) {
-                session.start() // обратно в listening
+                session.start()
             }
         }
     }
@@ -96,14 +103,13 @@ fun LiveScreen(
 
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Без слова-активатора. Нажмите «Начать разговор».",
+                text = "Без слова-активатора. Нужен ключ Groq / Gemini / GigaChat.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
             Spacer(Modifier.height(16.dp))
 
-            // Орб-заглушка
             Surface(
                 modifier = Modifier.size(120.dp),
                 shape = MaterialTheme.shapes.extraLarge,
@@ -130,7 +136,6 @@ fun LiveScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            // Текстовый ввод для теста
             if (isActive) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -141,14 +146,15 @@ fun LiveScreen(
                         onValueChange = { input = it },
                         modifier = Modifier.weight(1f),
                         placeholder = { Text("Написать…") },
-                        singleLine = true
+                        singleLine = true,
+                        enabled = state == LiveState.LISTENING || state == LiveState.ERROR
                     )
                     Button(
                         onClick = {
                             viewModel.sendText(input)
                             input = ""
                         },
-                        enabled = input.isNotBlank()
+                        enabled = input.isNotBlank() && (state == LiveState.LISTENING || state == LiveState.ERROR)
                     ) {
                         Text("→")
                     }
