@@ -5,12 +5,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,8 +25,14 @@ import app.nova.ui.agent.AgentScreen
 import app.nova.ui.agent.AgentViewModel
 import app.nova.ui.assets.AssetsScreen
 import app.nova.ui.assets.AssetsViewModel
+import app.nova.ui.character.CharacterScreen
+import app.nova.ui.character.CharacterViewModel
 import app.nova.ui.keys.CloudKeysScreen
 import app.nova.ui.keys.CloudKeysViewModel
+import app.nova.ui.live.LiveScreen
+import app.nova.ui.live.LiveViewModel
+import app.nova.ui.memory.MemoryScreen
+import app.nova.ui.memory.MemoryViewModel
 import app.nova.ui.scenarios.ScenariosScreen
 import app.nova.ui.scenarios.ScenariosViewModel
 import app.nova.ui.theme.NovaTheme
@@ -49,7 +60,10 @@ class MainActivity : ComponentActivity() {
                             onOpenAssets = { screen = "assets" },
                             onOpenScenarios = { screen = "scenarios" },
                             onOpenVoiceId = { screen = "voiceid" },
-                            onOpenAgent = { screen = "agent" }
+                            onOpenAgent = { screen = "agent" },
+                            onOpenLive = { screen = "live" },
+                            onOpenCharacter = { screen = "character" },
+                            onOpenMemory = { screen = "memory" }
                         )
                         "keys" -> {
                             val vm = remember { CloudKeysViewModel(app.keyRepository) }
@@ -75,6 +89,18 @@ class MainActivity : ComponentActivity() {
                             val vm = remember { AgentViewModel(app.agentEngine) }
                             AgentScreen(viewModel = vm, onBack = { screen = "home" })
                         }
+                        "live" -> {
+                            val vm = remember { LiveViewModel(app.liveSession) }
+                            LiveScreen(viewModel = vm, onBack = { screen = "home" })
+                        }
+                        "character" -> {
+                            val vm = remember { CharacterViewModel(app.characterSettingsStore) }
+                            CharacterScreen(viewModel = vm, onBack = { screen = "home" })
+                        }
+                        "memory" -> {
+                            val vm = remember { MemoryViewModel(app.memoryRepository) }
+                            MemoryScreen(viewModel = vm, onBack = { screen = "home" })
+                        }
                     }
                 }
             }
@@ -88,13 +114,16 @@ private fun HomeScreen(
     onOpenAssets: () -> Unit,
     onOpenScenarios: () -> Unit,
     onOpenVoiceId: () -> Unit,
-    onOpenAgent: () -> Unit
+    onOpenAgent: () -> Unit,
+    onOpenLive: () -> Unit,
+    onOpenCharacter: () -> Unit,
+    onOpenMemory: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
@@ -103,40 +132,37 @@ private fun HomeScreen(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Этапы 1–4",
+            text = "Каркас готов · Этапы 1–5",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp, bottom = 32.dp)
+            modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
         )
 
-        Button(onClick = onOpenKeys, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            Icon(Icons.Default.Cloud, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Облачные ключи")
-        }
+        HomeButton("Облачные ключи", Icons.Default.Cloud, onOpenKeys)
+        HomeButton("ИИ и модели", Icons.Default.Download, onOpenAssets)
+        HomeButton("Сценарии и рутины", Icons.Default.PlayArrow, onOpenScenarios)
+        HomeButton("Голос и слух", Icons.Default.Mic, onOpenVoiceId)
+        HomeButton("Сделай сам", Icons.Default.AutoAwesome, onOpenAgent)
+        HomeButton("Live", Icons.Default.RecordVoiceOver, onOpenLive)
+        HomeButton("Характер и ответы", Icons.Default.Person, onOpenCharacter)
+        HomeButton("Память", Icons.Default.Memory, onOpenMemory)
+    }
+}
 
-        Button(onClick = onOpenAssets, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            Icon(Icons.Default.Download, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("ИИ и модели (ассеты)")
-        }
-
-        Button(onClick = onOpenScenarios, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            Icon(Icons.Default.PlayArrow, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Сценарии и рутины")
-        }
-
-        Button(onClick = onOpenVoiceId, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            Icon(Icons.Default.Mic, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Голос и слух (Voice ID)")
-        }
-
-        Button(onClick = onOpenAgent, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            Icon(Icons.Default.AutoAwesome, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text("Сделай сам (Agent)")
-        }
+@Composable
+private fun HomeButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+    ) {
+        Icon(icon, contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Text(label)
     }
 }
