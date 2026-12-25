@@ -7,6 +7,8 @@ import app.nova.core.keys.CloudKeyRepository
 import app.nova.core.keys.KeyStoreManager
 import app.nova.core.scenarios.ScenarioEngine
 import app.nova.core.scenarios.ScenarioRepository
+import app.nova.core.voiceid.VoiceIdEngine
+import app.nova.core.voiceid.VoiceIdSettingsStore
 
 class NovaApp : Application() {
 
@@ -22,6 +24,12 @@ class NovaApp : Application() {
     lateinit var scenarioEngine: ScenarioEngine
         private set
 
+    lateinit var voiceIdSettingsStore: VoiceIdSettingsStore
+        private set
+
+    lateinit var voiceIdEngine: VoiceIdEngine
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -33,5 +41,8 @@ class NovaApp : Application() {
 
         scenarioRepository = ScenarioRepository(this)
         scenarioEngine = ScenarioEngine(this, scenarioRepository)
+
+        voiceIdSettingsStore = VoiceIdSettingsStore(this)
+        voiceIdEngine = VoiceIdEngine(this, voiceIdSettingsStore, assetManager)
     }
 }
