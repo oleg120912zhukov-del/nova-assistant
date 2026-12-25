@@ -4,8 +4,11 @@ import android.app.Application
 import app.nova.core.agent.AgentEngine
 import app.nova.core.assets.AssetManager
 import app.nova.core.assets.AssetStateStore
+import app.nova.core.character.CharacterSettingsStore
 import app.nova.core.keys.CloudKeyRepository
 import app.nova.core.keys.KeyStoreManager
+import app.nova.core.live.LiveSession
+import app.nova.core.memory.MemoryRepository
 import app.nova.core.scenarios.ScenarioEngine
 import app.nova.core.scenarios.ScenarioRepository
 import app.nova.core.voiceid.VoiceIdEngine
@@ -34,6 +37,15 @@ class NovaApp : Application() {
     lateinit var agentEngine: AgentEngine
         private set
 
+    lateinit var characterSettingsStore: CharacterSettingsStore
+        private set
+
+    lateinit var memoryRepository: MemoryRepository
+        private set
+
+    lateinit var liveSession: LiveSession
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -50,5 +62,9 @@ class NovaApp : Application() {
         voiceIdEngine = VoiceIdEngine(this, voiceIdSettingsStore, assetManager)
 
         agentEngine = AgentEngine(this)
+
+        characterSettingsStore = CharacterSettingsStore(this)
+        memoryRepository = MemoryRepository(this)
+        liveSession = LiveSession()
     }
 }
