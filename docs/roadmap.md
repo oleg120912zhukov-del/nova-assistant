@@ -10,8 +10,11 @@
 - [x] KeyValidator (Groq / Gemini / GigaChat)
 - [x] ModelRouter (HYBRID / LOCAL / CLOUD)
 - [x] UI экрана «Облачные ключи»
-- [ ] AssetManager + DownloadManager
-- [ ] UI списка ассетов
+- [x] AssetManager (скачивание, прогресс, checksum, activate, delete)
+- [x] AssetStateStore + AssetCatalog
+- [x] UI списка ассетов (фильтры по типу, прогресс, кнопки)
+
+**Этап 1 завершён.**
 
 ## Этап 2 — Сценарии и рутины
 
