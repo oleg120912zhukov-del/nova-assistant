@@ -1,6 +1,7 @@
 package app.nova
 
 import android.app.Application
+import app.nova.core.agent.AgentEngine
 import app.nova.core.assets.AssetManager
 import app.nova.core.assets.AssetStateStore
 import app.nova.core.keys.CloudKeyRepository
@@ -30,6 +31,9 @@ class NovaApp : Application() {
     lateinit var voiceIdEngine: VoiceIdEngine
         private set
 
+    lateinit var agentEngine: AgentEngine
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -44,5 +48,7 @@ class NovaApp : Application() {
 
         voiceIdSettingsStore = VoiceIdSettingsStore(this)
         voiceIdEngine = VoiceIdEngine(this, voiceIdSettingsStore, assetManager)
+
+        agentEngine = AgentEngine(this)
     }
 }
