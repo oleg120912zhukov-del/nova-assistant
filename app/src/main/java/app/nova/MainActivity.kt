@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,6 +46,7 @@ import app.nova.ui.memory.MemoryScreen
 import app.nova.ui.memory.MemoryViewModel
 import app.nova.ui.scenarios.ScenariosScreen
 import app.nova.ui.scenarios.ScenariosViewModel
+import app.nova.ui.setup.SetupScreen
 import app.nova.ui.theme.NovaTheme
 import app.nova.ui.voiceid.VoiceIdScreen
 import app.nova.ui.voiceid.VoiceIdViewModel
@@ -76,8 +78,10 @@ class MainActivity : ComponentActivity() {
                             onOpenAgent = { screen = "agent" },
                             onOpenLive = { screen = "live" },
                             onOpenCharacter = { screen = "character" },
-                            onOpenMemory = { screen = "memory" }
+                            onOpenMemory = { screen = "memory" },
+                            onOpenSetup = { screen = "setup" }
                         )
+                        "setup" -> SetupScreen(onBack = { screen = "home" })
                         "keys" -> {
                             val vm = remember { CloudKeysViewModel(app.keyRepository) }
                             CloudKeysScreen(viewModel = vm, onBack = { screen = "home" })
@@ -138,7 +142,8 @@ private fun HomeScreen(
     onOpenAgent: () -> Unit,
     onOpenLive: () -> Unit,
     onOpenCharacter: () -> Unit,
-    onOpenMemory: () -> Unit
+    onOpenMemory: () -> Unit,
+    onOpenSetup: () -> Unit
 ) {
     val context = LocalContext.current
     var wakeEnabled by remember { mutableStateOf(false) }
@@ -186,7 +191,7 @@ private fun HomeScreen(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Ассистент · голос · агент",
+            text = "v0.3 · ассистент · голос · агент",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
@@ -195,7 +200,7 @@ private fun HomeScreen(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 16.dp),
+                .padding(bottom = 12.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
             )
@@ -220,6 +225,7 @@ private fun HomeScreen(
             }
         }
 
+        HomeButton("Настройка (права)", Icons.Default.Settings, onOpenSetup)
         HomeButton("Облачные ключи", Icons.Default.Cloud, onOpenKeys)
         HomeButton("ИИ и модели", Icons.Default.Download, onOpenAssets)
         HomeButton("Сценарии и рутины", Icons.Default.PlayArrow, onOpenScenarios)
