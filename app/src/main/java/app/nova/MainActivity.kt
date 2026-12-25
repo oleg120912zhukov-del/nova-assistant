@@ -90,7 +90,9 @@ class MainActivity : ComponentActivity() {
                             AgentScreen(viewModel = vm, onBack = { screen = "home" })
                         }
                         "live" -> {
-                            val vm = remember { LiveViewModel(app.liveSession) }
+                            val vm = remember {
+                                LiveViewModel(app.liveSession, app.dialogueEngine)
+                            }
                             LiveScreen(viewModel = vm, onBack = { screen = "home" })
                         }
                         "character" -> {
@@ -132,7 +134,7 @@ private fun HomeScreen(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Каркас готов · Этапы 1–5",
+            text = "Каркас готов · LLM подключён",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
