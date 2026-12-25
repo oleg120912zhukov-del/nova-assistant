@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Mic
@@ -15,6 +16,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.nova.ui.agent.AgentScreen
+import app.nova.ui.agent.AgentViewModel
 import app.nova.ui.assets.AssetsScreen
 import app.nova.ui.assets.AssetsViewModel
 import app.nova.ui.keys.CloudKeysScreen
@@ -45,7 +48,8 @@ class MainActivity : ComponentActivity() {
                             onOpenKeys = { screen = "keys" },
                             onOpenAssets = { screen = "assets" },
                             onOpenScenarios = { screen = "scenarios" },
-                            onOpenVoiceId = { screen = "voiceid" }
+                            onOpenVoiceId = { screen = "voiceid" },
+                            onOpenAgent = { screen = "agent" }
                         )
                         "keys" -> {
                             val vm = remember { CloudKeysViewModel(app.keyRepository) }
@@ -67,6 +71,10 @@ class MainActivity : ComponentActivity() {
                             }
                             VoiceIdScreen(viewModel = vm, onBack = { screen = "home" })
                         }
+                        "agent" -> {
+                            val vm = remember { AgentViewModel(app.agentEngine) }
+                            AgentScreen(viewModel = vm, onBack = { screen = "home" })
+                        }
                     }
                 }
             }
@@ -79,7 +87,8 @@ private fun HomeScreen(
     onOpenKeys: () -> Unit,
     onOpenAssets: () -> Unit,
     onOpenScenarios: () -> Unit,
-    onOpenVoiceId: () -> Unit
+    onOpenVoiceId: () -> Unit,
+    onOpenAgent: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -94,46 +103,40 @@ private fun HomeScreen(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Этапы 1–3",
+            text = "Этапы 1–4",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, bottom = 32.dp)
         )
 
-        Button(
-            onClick = onOpenKeys,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
-        ) {
+        Button(onClick = onOpenKeys, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Icon(Icons.Default.Cloud, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Облачные ключи")
         }
 
-        Button(
-            onClick = onOpenAssets,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
-        ) {
+        Button(onClick = onOpenAssets, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Icon(Icons.Default.Download, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("ИИ и модели (ассеты)")
         }
 
-        Button(
-            onClick = onOpenScenarios,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
-        ) {
+        Button(onClick = onOpenScenarios, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Icon(Icons.Default.PlayArrow, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Сценарии и рутины")
         }
 
-        Button(
-            onClick = onOpenVoiceId,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
-        ) {
+        Button(onClick = onOpenVoiceId, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Icon(Icons.Default.Mic, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("Голос и слух (Voice ID)")
+        }
+
+        Button(onClick = onOpenAgent, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+            Icon(Icons.Default.AutoAwesome, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Сделай сам (Agent)")
         }
     }
 }
