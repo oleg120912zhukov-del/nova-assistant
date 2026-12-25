@@ -1,9 +1,14 @@
 package app.nova
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Person
@@ -20,7 +26,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import app.nova.service.NovaForegroundService
 import app.nova.ui.agent.AgentScreen
 import app.nova.ui.agent.AgentViewModel
 import app.nova.ui.assets.AssetsScreen
@@ -45,6 +54,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val app = application as NovaApp
+        val fromWake = intent?.getBooleanExtra(NovaForegroundService.EXTRA_FROM_WAKE, false) == true
 
         setContent {
             NovaTheme {
@@ -52,7 +62,9 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    var screen by remember { mutableStateOf("home") }
+                    var screen by remember {
+                        mutableStateOf(if (fromWake) "live" else "home")
+                    }
 
                     when (screen) {
                         "home" -> HomeScreen(
@@ -126,6 +138,43 @@ private fun HomeScreen(
     onOpenCharacter: () -> Unit,
     onOpenMemory: () -> Unit
 ) {
+    val context = LocalContext.current
+    var wakeEnabled by remember { mutableStateOf(false) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val ok = results.values.all { it }
+        if (ok) {
+            NovaForegroundService.start(context)
+            wakeEnabled = true
+        }
+    }
+
+    fun toggleWake() {
+        if (wakeEnabled) {
+            NovaForegroundService.stop(context)
+            wakeEnabled = false
+            return
+        }
+
+        val need = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= 33) {
+            need += Manifest.permission.POST_NOTIFICATIONS
+        }
+
+        val missing = need.filter {
+            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
+        }
+
+        if (missing.isEmpty()) {
+            NovaForegroundService.start(context)
+            wakeEnabled = true
+        } else {
+            permissionLauncher.launch(missing.toTypedArray())
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -139,11 +188,43 @@ private fun HomeScreen(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "LLM + голос (ASR/TTS)",
+            text = "Wake-word · LLM · голос",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
+            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)
         )
+
+        // Переключатель фонового слушания
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+            )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Hearing, contentDescription = null)
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Слушать «Нова»", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = if (wakeEnabled) "Сервис активен" else "Фоновое прослушивание",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = wakeEnabled,
+                    onCheckedChange = { toggleWake() }
+                )
+            }
+        }
 
         HomeButton("Облачные ключи", Icons.Default.Cloud, onOpenKeys)
         HomeButton("ИИ и модели", Icons.Default.Download, onOpenAssets)
