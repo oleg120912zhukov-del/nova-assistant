@@ -4,10 +4,17 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.nova.ui.assets.AssetsScreen
+import app.nova.ui.assets.AssetsViewModel
 import app.nova.ui.keys.CloudKeysScreen
 import app.nova.ui.keys.CloudKeysViewModel
 import app.nova.ui.theme.NovaTheme
@@ -18,7 +25,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val app = application as NovaApp
-        val viewModel = CloudKeysViewModel(app.keyRepository)
 
         setContent {
             NovaTheme {
@@ -26,14 +32,78 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    // Временно открываем экран ключей.
-                    // Позже здесь будет навигация по всему приложению.
-                    CloudKeysScreen(
-                        viewModel = viewModel,
-                        onBack = { finish() }
-                    )
+                    var screen by remember { mutableStateOf("home") }
+
+                    when (screen) {
+                        "home" -> Stage1Home(
+                            onOpenKeys = { screen = "keys" },
+                            onOpenAssets = { screen = "assets" }
+                        )
+                        "keys" -> {
+                            val vm = remember { CloudKeysViewModel(app.keyRepository) }
+                            CloudKeysScreen(
+                                viewModel = vm,
+                                onBack = { screen = "home" }
+                            )
+                        }
+                        "assets" -> {
+                            val vm = remember { AssetsViewModel(app.assetManager) }
+                            AssetsScreen(
+                                viewModel = vm,
+                                onBack = { screen = "home" }
+                            )
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Stage1Home(
+    onOpenKeys: () -> Unit,
+    onOpenAssets: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "Nova",
+            style = MaterialTheme.typography.headlineLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = "Этап 1 — ключи и ассеты",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp, bottom = 32.dp)
+        )
+
+        Button(
+            onClick = onOpenKeys,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp)
+        ) {
+            Icon(Icons.Default.Cloud, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Облачные ключи")
+        }
+
+        Button(
+            onClick = onOpenAssets,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp)
+        ) {
+            Icon(Icons.Default.Download, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("ИИ и модели (ассеты)")
         }
     }
 }
