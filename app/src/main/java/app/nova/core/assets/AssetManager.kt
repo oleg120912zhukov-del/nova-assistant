@@ -3,7 +3,6 @@ package app.nova.core.assets
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -16,11 +15,12 @@ import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Менеджер ассетов.
  *
- * - placeholder / example.com → симуляция (UI и логика без хостинга ГБ-моделей)
+ * - placeholder / example.com → симуляция (UI без хостинга ГБ-моделей)
  * - реальный URL → OkHttp + optional SHA-256
  */
 class AssetManager(
@@ -32,7 +32,7 @@ class AssetManager(
     private val _assets = MutableStateFlow<List<AssetUiModel>>(emptyList())
     val assets: StateFlow<List<AssetUiModel>> = _assets.asStateFlow()
 
-    private val downloadJobs = ConcurrentHashMap<String, Job>()
+    private val cancelFlags = ConcurrentHashMap<String, AtomicBoolean>()
 
     private val assetsDir: File
         get() = File(context.filesDir, "assets").also { it.mkdirs() }
@@ -53,7 +53,8 @@ class AssetManager(
 
     suspend fun download(assetId: String) {
         val manifest = AssetCatalog.byId(assetId) ?: return
-        if (downloadJobs[assetId]?.isActive == true) return
+        val flag = AtomicBoolean(false)
+        cancelFlags[assetId] = flag
 
         stateStore.update(
             LocalAssetInfo(id = assetId, state = AssetState.DOWNLOADING, progress = 0)
@@ -62,39 +63,38 @@ class AssetManager(
 
         try {
             if (shouldSimulate(manifest)) {
-                simulateDownload(manifest)
+                simulateDownload(manifest, flag)
             } else {
-                realHttpDownload(manifest)
+                realHttpDownload(manifest, flag)
             }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            stateStore.update(
-                LocalAssetInfo(
-                    id = assetId,
-                    state = AssetState.NOT_DOWNLOADED,
-                    progress = 0,
-                    errorMessage = "Отменено"
-                )
-            )
-            refresh()
-            throw e
         } catch (e: Exception) {
-            Log.e(TAG, "download failed: $assetId", e)
-            stateStore.update(
-                LocalAssetInfo(
-                    id = assetId,
-                    state = AssetState.ERROR,
-                    errorMessage = e.message ?: "Ошибка скачивания"
+            if (flag.get()) {
+                stateStore.update(
+                    LocalAssetInfo(
+                        id = assetId,
+                        state = AssetState.NOT_DOWNLOADED,
+                        progress = 0,
+                        errorMessage = "Отменено"
+                    )
                 )
-            )
+            } else {
+                Log.e(TAG, "download failed: $assetId", e)
+                stateStore.update(
+                    LocalAssetInfo(
+                        id = assetId,
+                        state = AssetState.ERROR,
+                        errorMessage = e.message ?: "Ошибка скачивания"
+                    )
+                )
+            }
             refresh()
         } finally {
-            downloadJobs.remove(assetId)
+            cancelFlags.remove(assetId)
         }
     }
 
     fun cancel(assetId: String) {
-        downloadJobs[assetId]?.cancel()
-        downloadJobs.remove(assetId)
+        cancelFlags[assetId]?.set(true)
     }
 
     private fun shouldSimulate(manifest: AssetManifest): Boolean {
@@ -104,9 +104,14 @@ class AssetManager(
                 url.contains("placeholder")
     }
 
-    private suspend fun simulateDownload(manifest: AssetManifest) {
+    private fun checkCancel(flag: AtomicBoolean) {
+        if (flag.get()) throw CancelledException()
+    }
+
+    private suspend fun simulateDownload(manifest: AssetManifest, flag: AtomicBoolean) {
         val targetDir = File(assetsDir, "${manifest.type.folder}/${manifest.id}").also { it.mkdirs() }
         for (p in 0..100 step 5) {
+            checkCancel(flag)
             stateStore.update(
                 LocalAssetInfo(
                     id = manifest.id,
@@ -118,7 +123,6 @@ class AssetManager(
             delay(80)
         }
 
-        // Маркер «скачано» — без реальных гигабайтов
         File(targetDir, ".ready").writeText("ok")
         File(targetDir, "meta.json").writeText(
             JSONObject()
@@ -138,7 +142,6 @@ class AssetManager(
                 version = manifest.version
             )
         )
-        // Авто-активация, если ещё нет активного этого типа
         if (stateStore.getActive(manifest.type).isNullOrBlank()) {
             stateStore.setActive(manifest.type, manifest.id)
         }
@@ -146,7 +149,10 @@ class AssetManager(
         Log.i(TAG, "Simulated ready: ${manifest.id}")
     }
 
-    private suspend fun realHttpDownload(manifest: AssetManifest) = withContext(Dispatchers.IO) {
+    private suspend fun realHttpDownload(
+        manifest: AssetManifest,
+        flag: AtomicBoolean
+    ) = withContext(Dispatchers.IO) {
         val targetDir = File(assetsDir, "${manifest.type.folder}/${manifest.id}").also { it.mkdirs() }
         val targetFile = File(targetDir, "payload.bin")
         val tmpFile = File(targetDir, "payload.part")
@@ -166,6 +172,7 @@ class AssetManager(
                     var read: Int
                     var lastProgress = -1
                     while (input.read(buffer).also { read = it } != -1) {
+                        checkCancel(flag)
                         output.write(buffer, 0, read)
                         downloaded += read
                         val progress = if (total > 0) {
@@ -186,6 +193,8 @@ class AssetManager(
                 }
             }
         }
+
+        checkCancel(flag)
 
         if (manifest.checksumSha256 != "placeholder" &&
             manifest.checksumSha256.isNotBlank()
@@ -231,9 +240,7 @@ class AssetManager(
     suspend fun delete(assetId: String) {
         cancel(assetId)
         val manifest = AssetCatalog.byId(assetId) ?: return
-        val dir = File(assetsDir, "${manifest.type.folder}/$assetId")
-        dir.deleteRecursively()
-
+        File(assetsDir, "${manifest.type.folder}/$assetId").deleteRecursively()
         if (stateStore.getActive(manifest.type) == assetId) {
             stateStore.setActive(manifest.type, "")
         }
@@ -252,8 +259,7 @@ class AssetManager(
     suspend fun isReady(type: AssetType): Boolean {
         val activeId = stateStore.getActive(type) ?: return false
         if (activeId.isBlank()) return false
-        val info = stateStore.get(activeId)
-        return info?.state == AssetState.READY
+        return stateStore.get(activeId)?.state == AssetState.READY
     }
 
     private fun sha256(file: File): String {
@@ -267,6 +273,8 @@ class AssetManager(
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
+
+    private class CancelledException : Exception("cancelled")
 
     companion object {
         private const val TAG = "AssetManager"
