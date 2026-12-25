@@ -1,6 +1,8 @@
 package app.nova.core.voice
 
 import android.util.Log
+import app.nova.core.agent.AgentEngine
+import app.nova.core.agent.AgentParser
 import app.nova.core.live.LiveSession
 import app.nova.core.live.LiveState
 import app.nova.core.llm.DialogueEngine
@@ -10,15 +12,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Полный голосовой цикл для Live:
- * Listening → ASR → LLM → TTS → Listening
+ * Listening → ASR → (Agent | LLM) → TTS → Listening
  */
 class VoicePipeline(
     private val session: LiveSession,
     private val dialogue: DialogueEngine,
     private val asr: AsrEngine,
     private val tts: TtsEngine,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val agent: AgentEngine? = null
 ) {
     private var active = false
     private var job: Job? = null
@@ -31,7 +33,6 @@ class VoicePipeline(
         asr.onError = { msg ->
             if (!active) return@onError
             Log.w(TAG, "ASR: $msg")
-            // При тишине / no match — просто слушаем снова
             if (active && session.state.value != LiveState.IDLE) {
                 restartListening()
             }
@@ -58,7 +59,6 @@ class VoicePipeline(
         session.stop()
     }
 
-    /** Текстовый ввод (без ASR). */
     fun sendText(text: String) {
         if (text.isBlank()) return
         handleUserSpeech(text)
@@ -72,11 +72,14 @@ class VoicePipeline(
             session.setThinking()
 
             try {
-                val answer = dialogue.reply(text)
+                val answer = if (agent != null && AgentParser.isAgentCommand(text)) {
+                    agent.handle(text).message
+                } else {
+                    dialogue.reply(text)
+                }
                 session.addAssistantMessage(answer)
                 session.setSpeaking()
                 tts.speak(answer)
-                // onDone TTS → restartListening
             } catch (e: Exception) {
                 val err = "Ошибка: ${e.message ?: "нет ответа"}"
                 session.addAssistantMessage(err)
@@ -88,7 +91,7 @@ class VoicePipeline(
 
     private fun restartListening() {
         if (!active) return
-        session.start() // LISTENING
+        session.start()
         asr.start()
     }
 
