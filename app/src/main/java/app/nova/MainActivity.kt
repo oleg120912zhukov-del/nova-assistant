@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,6 +18,8 @@ import app.nova.ui.assets.AssetsScreen
 import app.nova.ui.assets.AssetsViewModel
 import app.nova.ui.keys.CloudKeysScreen
 import app.nova.ui.keys.CloudKeysViewModel
+import app.nova.ui.scenarios.ScenariosScreen
+import app.nova.ui.scenarios.ScenariosViewModel
 import app.nova.ui.theme.NovaTheme
 
 class MainActivity : ComponentActivity() {
@@ -35,23 +38,24 @@ class MainActivity : ComponentActivity() {
                     var screen by remember { mutableStateOf("home") }
 
                     when (screen) {
-                        "home" -> Stage1Home(
+                        "home" -> HomeScreen(
                             onOpenKeys = { screen = "keys" },
-                            onOpenAssets = { screen = "assets" }
+                            onOpenAssets = { screen = "assets" },
+                            onOpenScenarios = { screen = "scenarios" }
                         )
                         "keys" -> {
                             val vm = remember { CloudKeysViewModel(app.keyRepository) }
-                            CloudKeysScreen(
-                                viewModel = vm,
-                                onBack = { screen = "home" }
-                            )
+                            CloudKeysScreen(viewModel = vm, onBack = { screen = "home" })
                         }
                         "assets" -> {
                             val vm = remember { AssetsViewModel(app.assetManager) }
-                            AssetsScreen(
-                                viewModel = vm,
-                                onBack = { screen = "home" }
-                            )
+                            AssetsScreen(viewModel = vm, onBack = { screen = "home" })
+                        }
+                        "scenarios" -> {
+                            val vm = remember {
+                                ScenariosViewModel(app.scenarioRepository, app.scenarioEngine)
+                            }
+                            ScenariosScreen(viewModel = vm, onBack = { screen = "home" })
                         }
                     }
                 }
@@ -61,9 +65,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Stage1Home(
+private fun HomeScreen(
     onOpenKeys: () -> Unit,
-    onOpenAssets: () -> Unit
+    onOpenAssets: () -> Unit,
+    onOpenScenarios: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -78,7 +83,7 @@ private fun Stage1Home(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Этап 1 — ключи и ассеты",
+            text = "Этапы 1–2",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp, bottom = 32.dp)
@@ -86,9 +91,7 @@ private fun Stage1Home(
 
         Button(
             onClick = onOpenKeys,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp)
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
         ) {
             Icon(Icons.Default.Cloud, contentDescription = null)
             Spacer(Modifier.width(8.dp))
@@ -97,13 +100,20 @@ private fun Stage1Home(
 
         Button(
             onClick = onOpenAssets,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp)
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
         ) {
             Icon(Icons.Default.Download, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text("ИИ и модели (ассеты)")
+        }
+
+        Button(
+            onClick = onOpenScenarios,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+        ) {
+            Icon(Icons.Default.PlayArrow, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("Сценарии и рутины")
         }
     }
 }
