@@ -1,0 +1,98 @@
+package app.nova.core.voice
+
+import android.util.Log
+import app.nova.core.live.LiveSession
+import app.nova.core.live.LiveState
+import app.nova.core.llm.DialogueEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/**
+ * Полный голосовой цикл для Live:
+ * Listening → ASR → LLM → TTS → Listening
+ */
+class VoicePipeline(
+    private val session: LiveSession,
+    private val dialogue: DialogueEngine,
+    private val asr: AsrEngine,
+    private val tts: TtsEngine,
+    private val scope: CoroutineScope
+) {
+    private var active = false
+    private var job: Job? = null
+
+    init {
+        asr.onFinalResult = { text ->
+            if (!active) return@onFinalResult
+            handleUserSpeech(text)
+        }
+        asr.onError = { msg ->
+            if (!active) return@onError
+            Log.w(TAG, "ASR: $msg")
+            // При тишине / no match — просто слушаем снова
+            if (active && session.state.value != LiveState.IDLE) {
+                restartListening()
+            }
+        }
+        tts.onDone = {
+            if (active) restartListening()
+        }
+        tts.onError = {
+            if (active) restartListening()
+        }
+    }
+
+    fun start() {
+        active = true
+        session.start()
+        restartListening()
+    }
+
+    fun stop() {
+        active = false
+        job?.cancel()
+        asr.stop()
+        tts.stop()
+        session.stop()
+    }
+
+    /** Текстовый ввод (без ASR). */
+    fun sendText(text: String) {
+        if (text.isBlank()) return
+        handleUserSpeech(text)
+    }
+
+    private fun handleUserSpeech(text: String) {
+        job?.cancel()
+        job = scope.launch(Dispatchers.Main) {
+            asr.stop()
+            session.addUserMessage(text)
+            session.setThinking()
+
+            try {
+                val answer = dialogue.reply(text)
+                session.addAssistantMessage(answer)
+                session.setSpeaking()
+                tts.speak(answer)
+                // onDone TTS → restartListening
+            } catch (e: Exception) {
+                val err = "Ошибка: ${e.message ?: "нет ответа"}"
+                session.addAssistantMessage(err)
+                session.setError()
+                tts.speak("Не удалось получить ответ")
+            }
+        }
+    }
+
+    private fun restartListening() {
+        if (!active) return
+        session.start() // LISTENING
+        asr.start()
+    }
+
+    companion object {
+        private const val TAG = "VoicePipeline"
+    }
+}
