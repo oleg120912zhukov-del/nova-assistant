@@ -13,6 +13,8 @@ import app.nova.core.llm.LlmService
 import app.nova.core.memory.MemoryRepository
 import app.nova.core.scenarios.ScenarioEngine
 import app.nova.core.scenarios.ScenarioRepository
+import app.nova.core.voice.AsrEngine
+import app.nova.core.voice.TtsEngine
 import app.nova.core.voiceid.VoiceIdEngine
 import app.nova.core.voiceid.VoiceIdSettingsStore
 
@@ -51,6 +53,12 @@ class NovaApp : Application() {
     lateinit var dialogueEngine: DialogueEngine
         private set
 
+    lateinit var asrEngine: AsrEngine
+        private set
+
+    lateinit var ttsEngine: TtsEngine
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -74,5 +82,8 @@ class NovaApp : Application() {
 
         val llm = LlmService(keyRepository)
         dialogueEngine = DialogueEngine(llm, characterSettingsStore, memoryRepository)
+
+        asrEngine = AsrEngine(this)
+        ttsEngine = TtsEngine(this)
     }
 }
