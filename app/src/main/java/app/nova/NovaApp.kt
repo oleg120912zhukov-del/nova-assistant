@@ -8,6 +8,8 @@ import app.nova.core.character.CharacterSettingsStore
 import app.nova.core.keys.CloudKeyRepository
 import app.nova.core.keys.KeyStoreManager
 import app.nova.core.live.LiveSession
+import app.nova.core.llm.DialogueEngine
+import app.nova.core.llm.LlmService
 import app.nova.core.memory.MemoryRepository
 import app.nova.core.scenarios.ScenarioEngine
 import app.nova.core.scenarios.ScenarioRepository
@@ -46,6 +48,9 @@ class NovaApp : Application() {
     lateinit var liveSession: LiveSession
         private set
 
+    lateinit var dialogueEngine: DialogueEngine
+        private set
+
     override fun onCreate() {
         super.onCreate()
 
@@ -66,5 +71,8 @@ class NovaApp : Application() {
         characterSettingsStore = CharacterSettingsStore(this)
         memoryRepository = MemoryRepository(this)
         liveSession = LiveSession()
+
+        val llm = LlmService(keyRepository)
+        dialogueEngine = DialogueEngine(llm, characterSettingsStore, memoryRepository)
     }
 }
