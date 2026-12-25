@@ -36,6 +36,7 @@ import app.nova.ui.assets.AssetsScreen
 import app.nova.ui.assets.AssetsViewModel
 import app.nova.ui.character.CharacterScreen
 import app.nova.ui.character.CharacterViewModel
+import app.nova.ui.components.NovaOrb
 import app.nova.ui.keys.CloudKeysScreen
 import app.nova.ui.keys.CloudKeysViewModel
 import app.nova.ui.live.LiveScreen
@@ -107,7 +108,8 @@ class MainActivity : ComponentActivity() {
                                     app.liveSession,
                                     app.dialogueEngine,
                                     app.asrEngine,
-                                    app.ttsEngine
+                                    app.ttsEngine,
+                                    app.agentEngine
                                 )
                             }
                             LiveScreen(viewModel = vm, onBack = { screen = "home" })
@@ -144,8 +146,7 @@ private fun HomeScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        val ok = results.values.all { it }
-        if (ok) {
+        if (results.values.all { it }) {
             NovaForegroundService.start(context)
             wakeEnabled = true
         }
@@ -157,16 +158,11 @@ private fun HomeScreen(
             wakeEnabled = false
             return
         }
-
         val need = mutableListOf(Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= 33) {
-            need += Manifest.permission.POST_NOTIFICATIONS
-        }
-
+        if (Build.VERSION.SDK_INT >= 33) need += Manifest.permission.POST_NOTIFICATIONS
         val missing = need.filter {
             ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
         }
-
         if (missing.isEmpty()) {
             NovaForegroundService.start(context)
             wakeEnabled = true
@@ -182,19 +178,20 @@ private fun HomeScreen(
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        NovaOrb(size = 96.dp, active = wakeEnabled)
+        Spacer(Modifier.height(12.dp))
         Text(
             text = "Nova",
             style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "Wake-word · LLM · голос",
+            text = "Ассистент · голос · агент",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)
+            modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
         )
 
-        // Переключатель фонового слушания
         Card(
             modifier = Modifier
                 .fillMaxWidth()
@@ -219,10 +216,7 @@ private fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(
-                    checked = wakeEnabled,
-                    onCheckedChange = { toggleWake() }
-                )
+                Switch(checked = wakeEnabled, onCheckedChange = { toggleWake() })
             }
         }
 
