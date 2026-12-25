@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "baseUrl": "https://example.com/nova-assets",
+  "assets": [
+    {
+      "id": "qwen3-0.6b-dialogue",
+      "type": "DIALOGUE_MODEL",
+      "name": "Qwen3 0.6B",
+      "description": "Рекомендуется. Для голоса.",
+      "sizeBytes": 416074956,
+      "path": "models/qwen3-0.6b-dialogue.gguf",
+      "checksumSha256": "placeholder",
+      "version": "1.0.0",
+      "recommended": true
+    },
+    {
+      "id": "piper-dmitri",
+      "type": "TTS",
+      "name": "Дмитрий",
+      "description": "Спокойный мужской голос",
+      "sizeBytes": 66060288,
+      "path": "tts/piper-dmitri.tar.gz",
+      "checksumSha256": "placeholder",
+      "version": "1.0.0",
+      "recommended": true
+    },
+    {
+      "id": "sherpa-ru",
+      "type": "ASR",
+      "name": "Sherpa RU",
+      "description": "Распознавание речи (русский)",
+      "sizeBytes": 47185920,
+      "path": "asr/sherpa-ru.tar.gz",
+      "checksumSha256": "placeholder",
+      "version": "1.0.0",
+      "recommended": true
+    },
+    {
+      "id": "cam-plus-plus",
+      "type": "VOICE_ID",
+      "name": "CAM++",
+      "description": "Только мой голос",
+      "sizeBytes": 29360128,
+      "path": "voice_id/cam-plus-plus.bin",
+      "checksumSha256": "placeholder",
+      "version": "1.0.0",
+      "recommended": true
+    }
+  ]
+}
