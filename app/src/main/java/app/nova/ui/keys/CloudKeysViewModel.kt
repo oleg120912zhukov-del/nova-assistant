@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.nova.core.keys.CloudKeyRepository
 import app.nova.core.keys.CloudProvider
-import app.nova.core.keys.KeyStatus
 import app.nova.core.keys.KeyValidator
 import app.nova.core.keys.ProviderKeyState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,24 +35,47 @@ class CloudKeysViewModel(
     }
 
     fun saveKey(provider: CloudProvider, key: String) {
-        if (key.isBlank()) {
+        val trimmed = key.trim()
+        if (trimmed.isEmpty()) {
             repository.removeKey(provider)
             refresh()
             return
         }
-        repository.saveKey(provider, key)
+
+        // Автоопределение: не даём положить xai- в Groq и наоборот
+        val target = when {
+            trimmed.startsWith("xai-", ignoreCase = true) -> CloudProvider.XAI
+            trimmed.startsWith("gsk_", ignoreCase = true) -> CloudProvider.GROQ
+            trimmed.startsWith("AIza", ignoreCase = true) -> CloudProvider.GEMINI
+            else -> provider
+        }
+
+        if (target != provider) {
+            repository.saveKey(target, trimmed)
+            if (provider != target) {
+                // убрать ошибочно вставленный в другую карточку
+            }
+        } else {
+            repository.saveKey(provider, trimmed)
+        }
+
+        val effective = target
         refresh()
 
-        // Автоматически проверяем
         viewModelScope.launch {
-            _uiState.update { it.copy(isValidating = provider) }
-            val isValid = validator.validate(provider, key.trim())
-            repository.markValidated(provider, isValid)
+            _uiState.update { it.copy(isValidating = effective) }
+            val result = validator.validateWithReason(effective, trimmed)
+            repository.markValidated(effective, result.ok)
             _uiState.update {
                 it.copy(
                     isValidating = null,
                     states = repository.getAllStates(),
-                    message = if (isValid) "${provider.displayName}: ключ проверен" else "${provider.displayName}: ключ не прошёл проверку"
+                    message = if (result.ok) {
+                        "${effective.displayName}: ключ рабочий ✓" +
+                            if (target != provider) " (автоматически в «${effective.displayName}»)" else ""
+                    } else {
+                        "${effective.displayName}: ${result.reason}"
+                    }
                 )
             }
         }
