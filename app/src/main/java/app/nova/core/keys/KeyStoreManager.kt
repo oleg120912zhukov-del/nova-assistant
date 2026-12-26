@@ -3,23 +3,20 @@ package app.nova.core.keys
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
+import androidx.security.crypto.MasterKeys
 
 /**
  * Безопасное хранение API-ключей на устройстве.
- * Использует Android Keystore + EncryptedSharedPreferences.
- * Ключи никогда не покидают устройство в открытом виде.
+ * Android Keystore + EncryptedSharedPreferences.
  */
 class KeyStoreManager(context: Context) {
 
-    private val masterKey = MasterKey.Builder(context)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
+    private val masterKeyAlias: String = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
 
     private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
-        context,
         PREFS_FILE_NAME,
-        masterKey,
+        masterKeyAlias,
+        context,
         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
     )
@@ -32,7 +29,7 @@ class KeyStoreManager(context: Context) {
         }
         prefs.edit()
             .putString(keyFor(provider), cleaned)
-            .putBoolean(validatedKeyFor(provider), false) // сбрасываем валидацию
+            .putBoolean(validatedKeyFor(provider), false)
             .apply()
     }
 
