@@ -18,26 +18,35 @@ class LlmService(
             val key = keyRepository.getRawKey(provider) ?: continue
             try {
                 val answer = when (provider) {
-                    CloudProvider.XAI -> XaiClient.chat(key, system, messages)
-                    CloudProvider.GROQ -> GroqClient.chat(key, system, messages)
+                    CloudProvider.GROQ -> {
+                        val base = keyRepository.getBaseUrl(provider)
+                            ?: "https://api.groq.com/openai/v1"
+                        val model = keyRepository.getModel(provider)
+                            ?: "llama-3.3-70b-versatile"
+                        OpenAiCompatClient.chat(key, base, model, system, messages, "Groq")
+                    }
+                    CloudProvider.OPENAI_COMPAT -> {
+                        val base = keyRepository.getBaseUrl(provider)
+                            ?: "https://api.x.ai/v1"
+                        val model = keyRepository.getModel(provider) ?: "grok-3"
+                        OpenAiCompatClient.chat(key, base, model, system, messages, "Grok/compat")
+                    }
                     CloudProvider.GEMINI -> GeminiClient.chat(key, system, messages)
                     CloudProvider.GIGACHAT -> GigaChatClient.chat(key, system, messages)
                 }
                 return answer to provider
             } catch (e: Exception) {
                 Log.w(TAG, "${provider.displayName} failed: ${e.message}")
-                errors += "${provider.displayName}: ${e.message?.take(120)}"
+                errors += "${provider.displayName}: ${e.message?.take(160)}"
             }
         }
 
         throw LlmException(
             if (errors.isEmpty()) {
-                "Нет облачных ключей. Локальная модель пока только скачивается — ответы идут через облако. " +
-                    "Добавьте Grok (xAI), Groq, Gemini или GigaChat в «Облачные ключи»."
+                "Нет ключей. Откройте «Облачные ключи» и сохраните Groq (gsk_), " +
+                    "Gemini, GigaChat или Grok (xai- / OpenRouter)."
             } else {
-                "Не удалось получить ответ:\n" + errors.joinToString("\n") +
-                    "\n\nПодсказка: ключ Grok (xai-…) — в карточку «Grok (xAI)». " +
-                    "Groq — только gsk_…. GigaChat — Authorization key из Sber Studio."
+                "Не удалось получить ответ:\n" + errors.joinToString("\n")
             }
         )
     }
@@ -66,7 +75,7 @@ class DialogueEngine(
                 append("\n\nЧто ты знаешь о пользователе:\n")
                 facts.forEach { append("- ${it.text}\n") }
             }
-            append("\nОтвечай на языке пользователя. Будь полезной.")
+            append("\nОтвечай на языке пользователя.")
         }
 
         history.add(ChatMessage("user", userText))
