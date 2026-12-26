@@ -191,7 +191,7 @@ private fun HomeScreen(
             color = MaterialTheme.colorScheme.primary
         )
         Text(
-            text = "v0.4 · ключи Grok/GigaChat · Live",
+            text = "v0.5 · ключи как в JARVIS",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
