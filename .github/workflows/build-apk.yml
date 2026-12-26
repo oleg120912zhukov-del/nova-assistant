@@ -66,23 +66,26 @@ jobs:
           ./gradlew assembleDebug --stacktrace --no-daemon 2>&1 | tee build.log
           status=${PIPESTATUS[0]}
           set -e
+          # Public annotations (visible via API without private log access)
+          grep -E '^e: ' build.log | head -40 | while IFS= read -r line; do
+            # strip leading e:
+            msg="${line#e: }"
+            echo "::error title=Kotlin::$msg"
+          done
+          grep -E 'What went wrong|Execution failed for task|Unresolved reference|BUILD FAILED' build.log | head -20 | while IFS= read -r line; do
+            echo "::error title=Gradle::$line"
+          done
           if [ "$status" -ne 0 ]; then
             {
               echo "## Build failed (exit $status)"
-              echo
-              echo '### Matched errors'
               echo '```'
-              grep -E '^e: |error:|What went wrong|Unresolved reference|Execution failed|FAILED|error: file' build.log | head -80 || true
+              grep -E '^e: |What went wrong|Unresolved|Execution failed|error:' build.log | head -80 || true
               echo '```'
-              echo
               echo '### Tail'
               echo '```'
-              tail -120 build.log
+              tail -80 build.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "===== ERROR SNIPPET ====="
-            grep -E '^e: |error:|What went wrong|Unresolved reference|Execution failed' build.log | head -80 || true
-            tail -60 build.log
           fi
           exit "$status"
 
@@ -97,8 +100,7 @@ jobs:
 
       - name: List APK files
         if: always()
-        run: |
-          find . -type f -name "*.apk" -print 2>/dev/null || true
+        run: find . -type f -name "*.apk" -print 2>/dev/null || true
 
       - name: Upload debug APK
         if: success()
