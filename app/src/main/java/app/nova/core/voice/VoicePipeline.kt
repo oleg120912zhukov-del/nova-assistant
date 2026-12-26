@@ -27,14 +27,16 @@ class VoicePipeline(
 
     init {
         asr.onFinalResult = { text ->
-            if (!active) return@onFinalResult
-            handleUserSpeech(text)
+            if (active) {
+                handleUserSpeech(text)
+            }
         }
         asr.onError = { msg ->
-            if (!active) return@onError
-            Log.w(TAG, "ASR: $msg")
-            if (active && session.state.value != LiveState.IDLE) {
-                restartListening()
+            if (active) {
+                Log.w(TAG, "ASR: $msg")
+                if (session.state.value != LiveState.IDLE) {
+                    restartListening()
+                }
             }
         }
         tts.onDone = {
