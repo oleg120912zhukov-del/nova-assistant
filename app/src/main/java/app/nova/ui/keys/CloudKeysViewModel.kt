@@ -31,10 +31,15 @@ class CloudKeysViewModel(
     }
 
     fun refresh() {
-        _uiState.update { it.copy(states = repository.getAllStates(), message = null) }
+        _uiState.update { it.copy(states = repository.getAllStates()) }
     }
 
-    fun saveKey(provider: CloudProvider, key: String) {
+    fun saveKey(
+        provider: CloudProvider,
+        key: String,
+        baseUrl: String? = null,
+        model: String? = null
+    ) {
         val trimmed = key.trim()
         if (trimmed.isEmpty()) {
             repository.removeKey(provider)
@@ -42,39 +47,57 @@ class CloudKeysViewModel(
             return
         }
 
-        // Автоопределение: не даём положить xai- в Groq и наоборот
         val target = when {
-            trimmed.startsWith("xai-", ignoreCase = true) -> CloudProvider.XAI
+            trimmed.startsWith("xai-", ignoreCase = true) -> CloudProvider.OPENAI_COMPAT
             trimmed.startsWith("gsk_", ignoreCase = true) -> CloudProvider.GROQ
             trimmed.startsWith("AIza", ignoreCase = true) -> CloudProvider.GEMINI
             else -> provider
         }
 
-        if (target != provider) {
-            repository.saveKey(target, trimmed)
-            if (provider != target) {
-                // убрать ошибочно вставленный в другую карточку
-            }
-        } else {
-            repository.saveKey(provider, trimmed)
+        val resolvedBase = when {
+            baseUrl != null -> baseUrl
+            target == CloudProvider.OPENAI_COMPAT &&
+                trimmed.startsWith("xai-", ignoreCase = true) -> "https://api.x.ai/v1"
+            target == CloudProvider.OPENAI_COMPAT &&
+                trimmed.startsWith("sk-", ignoreCase = true) -> "https://openrouter.ai/api/v1"
+            else -> null
         }
 
-        val effective = target
+        val resolvedModel = when {
+            model != null -> model
+            target == CloudProvider.OPENAI_COMPAT &&
+                trimmed.startsWith("xai-", ignoreCase = true) -> "grok-3"
+            target == CloudProvider.OPENAI_COMPAT -> "openai/gpt-4o-mini"
+            else -> null
+        }
+
+        // Сначала всегда сохраняем — ключ можно использовать даже если smoke-test упал
+        repository.saveKey(target, trimmed, resolvedBase, resolvedModel)
         refresh()
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isValidating = effective) }
-            val result = validator.validateWithReason(effective, trimmed)
-            repository.markValidated(effective, result.ok)
+            _uiState.update {
+                it.copy(
+                    isValidating = target,
+                    message = "${target.displayName}: сохранён, проверяю…"
+                )
+            }
+            val result = validator.validateWithReason(
+                target,
+                trimmed,
+                repository.getBaseUrl(target),
+                repository.getModel(target)
+            )
+            repository.markValidated(target, result.ok)
             _uiState.update {
                 it.copy(
                     isValidating = null,
                     states = repository.getAllStates(),
                     message = if (result.ok) {
-                        "${effective.displayName}: ключ рабочий ✓" +
-                            if (target != provider) " (автоматически в «${effective.displayName}»)" else ""
+                        "${target.displayName}: работает ✓ (${result.reason})"
                     } else {
-                        "${effective.displayName}: ${result.reason}"
+                        "${target.displayName}: сохранён, но проверка не прошла: ${result.reason}\n" +
+                            "Ключ всё равно сохранён — попробуйте Live."
                     }
                 )
             }
@@ -84,9 +107,5 @@ class CloudKeysViewModel(
     fun removeKey(provider: CloudProvider) {
         repository.removeKey(provider)
         refresh()
-    }
-
-    fun clearMessage() {
-        _uiState.update { it.copy(message = null) }
     }
 }
