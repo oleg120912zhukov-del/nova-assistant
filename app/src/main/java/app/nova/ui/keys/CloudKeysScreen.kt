@@ -53,8 +53,9 @@ fun CloudKeysScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Диалог Live сейчас идёт через облако. Скачанная локальная модель ещё не подключена к ответам. " +
-                    "Grok (xAI) и Groq — разные сервисы: ключ xai-… только в «Grok (xAI)».",
+                text = "Как в исходном JARVIS: Groq → Gemini → GigaChat. " +
+                    "Grok (xAI): карточка «Grok / OpenAI-совместимый», ключ xai-… " +
+                    "Ключ сохраняется сразу; проверка — дополнительная.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -63,7 +64,9 @@ fun CloudKeysScreen(
                 ProviderKeyCard(
                     state = state,
                     isValidating = uiState.isValidating == state.provider,
-                    onSave = { key -> viewModel.saveKey(state.provider, key) },
+                    onSave = { key, base, model ->
+                        viewModel.saveKey(state.provider, key, base, model)
+                    },
                     onRemove = { viewModel.removeKey(state.provider) },
                     onOpenDocs = { uriHandler.openUri(state.provider.docsUrl) }
                 )
@@ -76,15 +79,6 @@ fun CloudKeysScreen(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = "Ключи шифруются на устройстве. GigaChat: вставьте Authorization key из Sber Studio " +
-                    "или строку client_id:client_secret.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }
@@ -93,12 +87,20 @@ fun CloudKeysScreen(
 private fun ProviderKeyCard(
     state: ProviderKeyState,
     isValidating: Boolean,
-    onSave: (String) -> Unit,
+    onSave: (key: String, baseUrl: String?, model: String?) -> Unit,
     onRemove: () -> Unit,
     onOpenDocs: () -> Unit
 ) {
     var input by remember(state.provider) { mutableStateOf("") }
+    var baseUrl by remember(state.provider) {
+        mutableStateOf(state.baseUrl ?: state.provider.defaultBaseUrl.orEmpty())
+    }
+    var model by remember(state.provider) {
+        mutableStateOf(state.model ?: state.provider.defaultModel.orEmpty())
+    }
     var showKey by remember { mutableStateOf(false) }
+    val isCompat = state.provider == CloudProvider.OPENAI_COMPAT ||
+        state.provider == CloudProvider.GROQ
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -116,12 +118,9 @@ private fun ProviderKeyCard(
             ) {
                 Icon(Icons.Default.Key, contentDescription = null)
                 Column(modifier = Modifier.weight(1f)) {
+                    Text(state.provider.displayName, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = state.provider.displayName,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = state.provider.role,
+                        state.provider.role,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -131,7 +130,7 @@ private fun ProviderKeyCard(
 
             if (state.status != KeyStatus.NONE && state.maskedKey != null) {
                 Text(
-                    text = "Текущий: ${state.maskedKey}",
+                    "Текущий: ${state.maskedKey}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -145,8 +144,8 @@ private fun ProviderKeyCard(
                 placeholder = {
                     Text(
                         if (state.provider.keyPrefixHint.isNotEmpty())
-                            "начинается с ${state.provider.keyPrefixHint}"
-                        else "Authorization key / client_id:secret"
+                            state.provider.keyPrefixHint
+                        else "ключ / Authorization key"
                     )
                 },
                 visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
@@ -159,12 +158,37 @@ private fun ProviderKeyCard(
                 }
             )
 
+            if (isCompat) {
+                OutlinedTextField(
+                    value = baseUrl,
+                    onValueChange = { baseUrl = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Base URL") },
+                    placeholder = { Text("https://api.x.ai/v1") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = model,
+                    onValueChange = { model = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Model") },
+                    placeholder = { Text("grok-3") },
+                    singleLine = true
+                )
+            }
+
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Button(
-                    onClick = { onSave(input) },
+                    onClick = {
+                        onSave(
+                            input,
+                            baseUrl.takeIf { it.isNotBlank() },
+                            model.takeIf { it.isNotBlank() }
+                        )
+                    },
                     enabled = input.isNotBlank() && !isValidating,
                     modifier = Modifier.weight(1f)
                 ) {
@@ -178,10 +202,9 @@ private fun ProviderKeyCard(
                     }
                     Text("Сохранить")
                 }
-
                 if (state.status != KeyStatus.NONE) {
                     IconButton(onClick = onRemove) {
-                        Icon(Icons.Default.Delete, contentDescription = "Удалить ключ")
+                        Icon(Icons.Default.Delete, contentDescription = "Удалить")
                     }
                 }
             }
@@ -197,20 +220,19 @@ private fun ProviderKeyCard(
 private fun StatusBadge(status: KeyStatus, isValidating: Boolean) {
     val (text, color) = when {
         isValidating -> "Проверка…" to MaterialTheme.colorScheme.primary
-        status == KeyStatus.VALIDATED -> "Проверен" to MaterialTheme.colorScheme.primary
+        status == KeyStatus.VALIDATED -> "OK" to MaterialTheme.colorScheme.primary
         status == KeyStatus.SAVED -> "Сохранён" to MaterialTheme.colorScheme.tertiary
-        status == KeyStatus.INVALID -> "Неверный" to MaterialTheme.colorScheme.error
+        status == KeyStatus.INVALID -> "Ошибка" to MaterialTheme.colorScheme.error
         else -> "Нет" to MaterialTheme.colorScheme.onSurfaceVariant
     }
-
     AssistChip(
         onClick = {},
         label = { Text(text) },
         leadingIcon = {
             when {
-                isValidating -> CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                status == KeyStatus.VALIDATED -> Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(16.dp))
-                status == KeyStatus.INVALID -> Icon(Icons.Default.Warning, null, modifier = Modifier.size(16.dp))
+                isValidating -> CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                status == KeyStatus.VALIDATED -> Icon(Icons.Default.CheckCircle, null, Modifier.size(16.dp))
+                status == KeyStatus.INVALID -> Icon(Icons.Default.Warning, null, Modifier.size(16.dp))
                 else -> null
             }
         },
