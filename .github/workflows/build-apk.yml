@@ -40,7 +40,6 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          echo "SDK ready at $ANDROID_HOME"
 
       - name: Bootstrap Gradle Wrapper
         run: |
@@ -62,8 +61,30 @@ jobs:
 
       - name: Assemble debug APK
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          set +e
           ./gradlew assembleDebug --stacktrace --no-daemon 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            {
+              echo "## Build failed (exit $status)"
+              echo
+              echo '### Matched errors'
+              echo '```'
+              grep -E '^e: |error:|What went wrong|Unresolved reference|Execution failed|FAILED|error: file' build.log | head -80 || true
+              echo '```'
+              echo
+              echo '### Tail'
+              echo '```'
+              tail -120 build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "===== ERROR SNIPPET ====="
+            grep -E '^e: |error:|What went wrong|Unresolved reference|Execution failed' build.log | head -80 || true
+            tail -60 build.log
+          fi
+          exit "$status"
 
       - name: Upload build log always
         if: always()
@@ -78,7 +99,6 @@ jobs:
         if: always()
         run: |
           find . -type f -name "*.apk" -print 2>/dev/null || true
-          ls -laR app/build/outputs 2>/dev/null || echo "no outputs dir"
 
       - name: Upload debug APK
         if: success()
