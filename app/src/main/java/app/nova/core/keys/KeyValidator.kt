@@ -1,99 +1,76 @@
 package app.nova.core.keys
 
+import app.nova.core.llm.ChatMessage
 import app.nova.core.llm.GigaChatClient
+import app.nova.core.llm.OpenAiCompatClient
+import app.nova.core.llm.GeminiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import java.util.concurrent.TimeUnit
 
 data class ValidationResult(
     val ok: Boolean,
     val reason: String
 )
 
-class KeyValidator(
-    private val client: OkHttpClient = defaultClient()
-) {
+/**
+ * Проверка ключа реальным коротким chat-запросом (надёжнее /models).
+ */
+class KeyValidator {
 
     suspend fun validate(provider: CloudProvider, key: String): Boolean =
         validateWithReason(provider, key).ok
 
-    suspend fun validateWithReason(provider: CloudProvider, key: String): ValidationResult =
-        withContext(Dispatchers.IO) {
-            val k = key.trim()
-            if (k.isEmpty()) return@withContext ValidationResult(false, "пустой ключ")
-            try {
-                when (provider) {
-                    CloudProvider.XAI -> validateXai(k)
-                    CloudProvider.GROQ -> validateGroq(k)
-                    CloudProvider.GEMINI -> validateGemini(k)
-                    CloudProvider.GIGACHAT -> validateGigaChat(k)
+    suspend fun validateWithReason(
+        provider: CloudProvider,
+        key: String,
+        baseUrl: String? = null,
+        model: String? = null
+    ): ValidationResult = withContext(Dispatchers.IO) {
+        val k = key.trim()
+        if (k.isEmpty()) return@withContext ValidationResult(false, "пустой ключ")
+
+        val msgs = listOf(ChatMessage("user", "Ответь одним словом: ок"))
+        try {
+            when (provider) {
+                CloudProvider.GROQ -> {
+                    val base = baseUrl ?: "https://api.groq.com/openai/v1"
+                    val m = model ?: "llama-3.3-70b-versatile"
+                    OpenAiCompatClient.chat(k, base, m, "", msgs, "Groq")
+                    ValidationResult(true, "chat OK")
                 }
-            } catch (e: Exception) {
-                ValidationResult(false, e.message?.take(200) ?: "сеть/ошибка")
+                CloudProvider.OPENAI_COMPAT -> {
+                    val base = baseUrl ?: "https://api.x.ai/v1"
+                    // несколько моделей подряд
+                    val models = listOfNotNull(
+                        model,
+                        "grok-3",
+                        "grok-3-latest",
+                        "grok-4-latest",
+                        "grok-2-latest"
+                    ).distinct()
+                    var last = ""
+                    for (m in models) {
+                        try {
+                            OpenAiCompatClient.chat(k, base, m, "", msgs, "Grok")
+                            return@withContext ValidationResult(true, "chat OK ($m)")
+                        } catch (e: Exception) {
+                            last = e.message ?: last
+                            if (last.contains("401") || last.contains("403")) break
+                        }
+                    }
+                    ValidationResult(false, last.ifBlank { "не удалось" })
+                }
+                CloudProvider.GEMINI -> {
+                    GeminiClient.chat(k, "", msgs)
+                    ValidationResult(true, "chat OK")
+                }
+                CloudProvider.GIGACHAT -> {
+                    GigaChatClient.chat(k, "", msgs)
+                    ValidationResult(true, "chat OK")
+                }
             }
-        }
-
-    private fun validateXai(key: String): ValidationResult {
-        val request = Request.Builder()
-            .url("https://api.x.ai/v1/models")
-            .header("Authorization", "Bearer $key")
-            .get()
-            .build()
-        client.newCall(request).execute().use { r ->
-            val body = r.body?.string().orEmpty().take(120)
-            return if (r.isSuccessful) ValidationResult(true, "OK")
-            else ValidationResult(false, "HTTP ${r.code}: $body")
-        }
-    }
-
-    private fun validateGroq(key: String): ValidationResult {
-        if (key.startsWith("xai-", ignoreCase = true)) {
-            return ValidationResult(false, "это ключ xAI — вставьте в «Grok (xAI)»")
-        }
-        val request = Request.Builder()
-            .url("https://api.groq.com/openai/v1/models")
-            .header("Authorization", "Bearer $key")
-            .get()
-            .build()
-        client.newCall(request).execute().use { r ->
-            val body = r.body?.string().orEmpty().take(120)
-            return if (r.isSuccessful) ValidationResult(true, "OK")
-            else ValidationResult(false, "HTTP ${r.code}: $body")
-        }
-    }
-
-    private fun validateGemini(key: String): ValidationResult {
-        val request = Request.Builder()
-            .url("https://generativelanguage.googleapis.com/v1beta/models?key=$key")
-            .get()
-            .build()
-        client.newCall(request).execute().use { r ->
-            val body = r.body?.string().orEmpty().take(120)
-            return if (r.isSuccessful) ValidationResult(true, "OK")
-            else ValidationResult(false, "HTTP ${r.code}: $body")
-        }
-    }
-
-    private fun validateGigaChat(key: String): ValidationResult {
-        return try {
-            val token = GigaChatClient.obtainAccessToken(key)
-            if (token.isNotBlank()) ValidationResult(true, "OAuth OK")
-            else ValidationResult(false, "пустой token")
         } catch (e: Exception) {
-            ValidationResult(
-                false,
-                (e.message ?: "OAuth fail") + " (из ЕС API Сбера часто режется)"
-            )
+            ValidationResult(false, e.message?.take(220) ?: "ошибка")
         }
-    }
-
-    companion object {
-        private fun defaultClient(): OkHttpClient =
-            OkHttpClient.Builder()
-                .connectTimeout(20, TimeUnit.SECONDS)
-                .readTimeout(25, TimeUnit.SECONDS)
-                .build()
     }
 }
