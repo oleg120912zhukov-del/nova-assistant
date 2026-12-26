@@ -8,7 +8,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -68,7 +67,10 @@ fun AgentScreen(
                         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                 )
             ) {
-                Column(Modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         if (a11yOn) "Спец. возможности: включены"
                         else "Спец. возможности: выключены",
@@ -100,7 +102,10 @@ fun AgentScreen(
                         enabled = phrase.isNotBlank() && !uiState.isRunning
                     ) {
                         if (uiState.isRunning) {
-                            CircularProgressIndicator(Modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
                         } else {
                             Icon(Icons.Default.Send, contentDescription = "Выполнить")
                         }
@@ -124,7 +129,9 @@ fun AgentScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    items(uiState.history) { ResultCard(it, compact = true) }
+                    items(uiState.history) { item ->
+                        ResultCard(item, compact = true)
+                    }
                 }
             }
         }
@@ -150,7 +157,11 @@ private fun ResultCard(result: AgentResult, compact: Boolean = false) {
                 style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium
             )
             if (result.blockedBySafety) {
-                Text("Заблокировано защитой", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                Text(
+                    "Заблокировано защитой",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
             if (result.needsAccessibility) {
                 Text("Нужны спец. возможности", style = MaterialTheme.typography.labelSmall)
