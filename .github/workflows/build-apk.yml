@@ -41,34 +41,21 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
           echo "sdk.dir=$ANDROID_HOME" > local.properties
 
-      - name: Bootstrap Gradle Wrapper
-        run: |
-          set -euo pipefail
-          mkdir -p gradle/wrapper
-          curl -fsSL -o gradle/wrapper/gradle-wrapper.jar https://github.com/gradle/gradle/raw/v8.9.0/gradle/wrapper/gradle-wrapper.jar
-          curl -fsSL -o gradlew https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradlew
-          chmod +x gradlew
-          printf '%s\n' \
-            'distributionBase=GRADLE_USER_HOME' \
-            'distributionPath=wrapper/dists' \
-            'distributionUrl=https\://services.gradle.org/distributions/gradle-8.9-bin.zip' \
-            'networkTimeout=10000' \
-            'validateDistributionUrl=true' \
-            'zipStoreBase=GRADLE_USER_HOME' \
-            'zipStorePath=wrapper/dists' \
-            > gradle/wrapper/gradle-wrapper.properties
-          ./gradlew --version
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
 
-      - name: Assemble debug APK
+      - name: Create wrapper and build
         run: |
           set -uo pipefail
           set +e
+          gradle wrapper --gradle-version 8.9
+          chmod +x ./gradlew
           ./gradlew assembleDebug --stacktrace --no-daemon 2>&1 | tee build.log
           status=${PIPESTATUS[0]}
           set -e
-          # Public annotations (visible via API without private log access)
           grep -E '^e: ' build.log | head -40 | while IFS= read -r line; do
-            # strip leading e:
             msg="${line#e: }"
             echo "::error title=Kotlin::$msg"
           done
@@ -83,7 +70,7 @@ jobs:
               echo '```'
               echo '### Tail'
               echo '```'
-              tail -80 build.log
+              tail -100 build.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
