@@ -9,6 +9,8 @@ import org.json.JSONObject
  */
 object CatalogLoader {
 
+    private const val TAG = "CatalogLoader"
+
     fun loadFromAssets(context: Context): List<AssetManifest> {
         return try {
             val json = context.assets.open("catalog.json").bufferedReader().use { it.readText() }
@@ -46,9 +48,5 @@ object CatalogLoader {
             )
         }
         return list
-    }
-
-    companion object {
-        private const val TAG = "CatalogLoader"
     }
 }
