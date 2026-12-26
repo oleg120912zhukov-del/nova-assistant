@@ -8,25 +8,17 @@ import app.nova.core.memory.MemoryRepository
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-/**
- * Единая точка вызова LLM с fallback по приоритету.
- */
 class LlmService(
     private val keyRepository: CloudKeyRepository
 ) {
-    private val order = listOf(
-        CloudProvider.GROQ,
-        CloudProvider.GEMINI,
-        CloudProvider.GIGACHAT
-    )
-
     suspend fun chat(system: String, messages: List<ChatMessage>): Pair<String, CloudProvider> {
         val errors = mutableListOf<String>()
 
-        for (provider in order) {
+        for (provider in CloudProvider.chatOrder) {
             val key = keyRepository.getRawKey(provider) ?: continue
             try {
                 val answer = when (provider) {
+                    CloudProvider.XAI -> XaiClient.chat(key, system, messages)
                     CloudProvider.GROQ -> GroqClient.chat(key, system, messages)
                     CloudProvider.GEMINI -> GeminiClient.chat(key, system, messages)
                     CloudProvider.GIGACHAT -> GigaChatClient.chat(key, system, messages)
@@ -34,15 +26,18 @@ class LlmService(
                 return answer to provider
             } catch (e: Exception) {
                 Log.w(TAG, "${provider.displayName} failed: ${e.message}")
-                errors += "${provider.displayName}: ${e.message?.take(80)}"
+                errors += "${provider.displayName}: ${e.message?.take(120)}"
             }
         }
 
         throw LlmException(
             if (errors.isEmpty()) {
-                "Нет сохранённых ключей. Добавьте Groq, Gemini или GigaChat в настройках."
+                "Нет облачных ключей. Локальная модель пока только скачивается — ответы идут через облако. " +
+                    "Добавьте Grok (xAI), Groq, Gemini или GigaChat в «Облачные ключи»."
             } else {
-                "Все провайдеры недоступны:\n" + errors.joinToString("\n")
+                "Не удалось получить ответ:\n" + errors.joinToString("\n") +
+                    "\n\nПодсказка: ключ Grok (xai-…) — в карточку «Grok (xAI)». " +
+                    "Groq — только gsk_…. GigaChat — Authorization key из Sber Studio."
             }
         )
     }
@@ -52,9 +47,6 @@ class LlmService(
     }
 }
 
-/**
- * Диалоговый движок: system prompt + память + история + LLM.
- */
 class DialogueEngine(
     private val llm: LlmService,
     private val characterStore: CharacterSettingsStore,
