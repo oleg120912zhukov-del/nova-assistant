@@ -1,71 +1,74 @@
 package app.nova.core.keys
 
+import app.nova.core.llm.GigaChatClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
 /**
- * Лёгкая проверка ключей.
- * Делает минимальный запрос, чтобы понять, что ключ живой.
+ * Проверка ключей лёгким запросом.
  */
 class KeyValidator(
     private val client: OkHttpClient = defaultClient()
 ) {
 
     suspend fun validate(provider: CloudProvider, key: String): Boolean = withContext(Dispatchers.IO) {
+        val k = key.trim()
+        if (k.isEmpty()) return@withContext false
         try {
             when (provider) {
-                CloudProvider.GROQ -> validateGroq(key)
-                CloudProvider.GEMINI -> validateGemini(key)
-                CloudProvider.GIGACHAT -> validateGigaChat(key)
+                CloudProvider.XAI -> validateXai(k)
+                CloudProvider.GROQ -> validateGroq(k)
+                CloudProvider.GEMINI -> validateGemini(k)
+                CloudProvider.GIGACHAT -> validateGigaChat(k)
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             false
         }
     }
 
+    private fun validateXai(key: String): Boolean {
+        val request = Request.Builder()
+            .url("https://api.x.ai/v1/models")
+            .header("Authorization", "Bearer $key")
+            .get()
+            .build()
+        client.newCall(request).execute().use { return it.isSuccessful }
+    }
+
     private fun validateGroq(key: String): Boolean {
-        // Минимальный запрос к models endpoint (не тратит токены)
+        if (key.startsWith("xai-", ignoreCase = true)) return false
         val request = Request.Builder()
             .url("https://api.groq.com/openai/v1/models")
             .header("Authorization", "Bearer $key")
             .get()
             .build()
-
-        client.newCall(request).execute().use { response ->
-            return response.isSuccessful
-        }
+        client.newCall(request).execute().use { return it.isSuccessful }
     }
 
     private fun validateGemini(key: String): Boolean {
-        // List models — безопасный и дешёвый способ
         val request = Request.Builder()
             .url("https://generativelanguage.googleapis.com/v1beta/models?key=$key")
             .get()
             .build()
-
-        client.newCall(request).execute().use { response ->
-            return response.isSuccessful
-        }
+        client.newCall(request).execute().use { return it.isSuccessful }
     }
 
     private fun validateGigaChat(key: String): Boolean {
-        // GigaChat использует OAuth2. Здесь упрощённая проверка формата.
-        // Полная авторизация (client credentials) будет в следующем подэтапе.
-        // Пока считаем ключ валидным, если он не пустой и достаточно длинный.
-        // TODO: реализовать получение access_token через https://ngw.devices.sberbank.ru:9443/api/v2/oauth
-        return key.isNotBlank() && key.length > 20
+        return try {
+            GigaChatClient.obtainAccessToken(key).isNotBlank()
+        } catch (_: Exception) {
+            false
+        }
     }
 
     companion object {
         private fun defaultClient(): OkHttpClient =
             OkHttpClient.Builder()
-                .connectTimeout(10, TimeUnit.SECONDS)
-                .readTimeout(15, TimeUnit.SECONDS)
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
                 .build()
     }
 }
