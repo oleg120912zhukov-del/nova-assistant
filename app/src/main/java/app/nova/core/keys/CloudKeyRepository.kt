@@ -1,16 +1,10 @@
 package app.nova.core.keys
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-
-/**
- * Статус ключа для UI.
- */
 enum class KeyStatus {
-    NONE,           // ключа нет
-    SAVED,          // сохранён, но не проверен
-    VALIDATED,      // проверен успешно
-    INVALID         // проверка провалилась
+    NONE,
+    SAVED,
+    VALIDATED,
+    INVALID
 }
 
 data class ProviderKeyState(
@@ -19,10 +13,6 @@ data class ProviderKeyState(
     val maskedKey: String? = null
 )
 
-/**
- * Репозиторий облачных ключей.
- * Единственная точка доступа к ключам для всего приложения.
- */
 class CloudKeyRepository(
     private val keyStore: KeyStoreManager
 ) {
@@ -63,12 +53,8 @@ class CloudKeyRepository(
     fun hasAnyKey(): Boolean =
         CloudProvider.entries.any { keyStore.hasKey(it) }
 
-    /**
-     * Возвращает первый доступный провайдер по приоритету: Groq → Gemini → GigaChat
-     */
     fun getPreferredProvider(): CloudProvider? {
-        return listOf(CloudProvider.GROQ, CloudProvider.GEMINI, CloudProvider.GIGACHAT)
-            .firstOrNull { keyStore.hasKey(it) }
+        return CloudProvider.chatOrder.firstOrNull { keyStore.hasKey(it) }
     }
 
     fun markValidated(provider: CloudProvider, isValid: Boolean) {
