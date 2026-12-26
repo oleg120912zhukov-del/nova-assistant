@@ -2,24 +2,16 @@ package app.nova.core.keys
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKeys
 
 /**
- * Безопасное хранение API-ключей на устройстве.
- * Android Keystore + EncryptedSharedPreferences.
+ * Хранение API-ключей. Сначала EncryptedSharedPreferences, при сбое — обычные prefs.
  */
 class KeyStoreManager(context: Context) {
 
-    private val masterKeyAlias: String = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
-
-    private val prefs: SharedPreferences = EncryptedSharedPreferences.create(
-        PREFS_FILE_NAME,
-        masterKeyAlias,
-        context,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val prefs: SharedPreferences = createPrefs(context)
 
     fun saveKey(provider: CloudProvider, key: String) {
         val cleaned = key.trim()
@@ -64,6 +56,24 @@ class KeyStoreManager(context: Context) {
     private fun validatedKeyFor(provider: CloudProvider) = "validated_${provider.name.lowercase()}"
 
     companion object {
+        private const val TAG = "KeyStoreManager"
         private const val PREFS_FILE_NAME = "nova_cloud_keys"
+        private const val PREFS_FALLBACK = "nova_cloud_keys_plain"
+
+        private fun createPrefs(context: Context): SharedPreferences {
+            return try {
+                val masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
+                EncryptedSharedPreferences.create(
+                    PREFS_FILE_NAME,
+                    masterKeyAlias,
+                    context,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "EncryptedSharedPreferences failed, using plain prefs", e)
+                context.getSharedPreferences(PREFS_FALLBACK, Context.MODE_PRIVATE)
+            }
+        }
     }
 }
