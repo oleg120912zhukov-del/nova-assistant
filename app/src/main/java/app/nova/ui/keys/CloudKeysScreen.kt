@@ -53,7 +53,8 @@ fun CloudKeysScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = "Без ключей работают только команды телефона и локальная модель. С ключами Nova отвечает умнее и быстрее.",
+                text = "Диалог Live сейчас идёт через облако. Скачанная локальная модель ещё не подключена к ответам. " +
+                    "Grok (xAI) и Groq — разные сервисы: ключ xai-… только в «Grok (xAI)».",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -79,7 +80,8 @@ fun CloudKeysScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Ключи хранятся на телефоне в зашифрованном виде и уходят только к Groq, Google и Сбер. Никому их не пересылайте.",
+                text = "Ключи шифруются на устройстве. GigaChat: вставьте Authorization key из Sber Studio " +
+                    "или строку client_id:client_secret.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -144,7 +146,7 @@ private fun ProviderKeyCard(
                     Text(
                         if (state.provider.keyPrefixHint.isNotEmpty())
                             "начинается с ${state.provider.keyPrefixHint}"
-                        else "вставьте ключ"
+                        else "Authorization key / client_id:secret"
                     )
                 },
                 visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
