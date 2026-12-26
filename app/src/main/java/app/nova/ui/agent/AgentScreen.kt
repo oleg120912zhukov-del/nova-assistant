@@ -101,17 +101,13 @@ fun AgentScreen(
                         },
                         enabled = phrase.isNotBlank() && !uiState.isRunning
                     ) {
-                        if (uiState.isRunning) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(Icons.Default.Send, contentDescription = "Выполнить")
-                        }
+                        Icon(Icons.Default.Send, contentDescription = "Выполнить")
                     }
                 }
             )
+            if (uiState.isRunning) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
 
             Text("Примеры", style = MaterialTheme.typography.titleSmall)
             examples.forEach { example ->
